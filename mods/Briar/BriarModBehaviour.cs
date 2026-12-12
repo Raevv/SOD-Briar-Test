@@ -29,6 +29,12 @@ namespace BriarMod
             BriarDump.DumpSkin(BriarRegistry.SourceSkinName);
         }
 
+        [ConsoleCommand("Briar: live state of our model instances + the game's character shader", "briar_model")]
+        private void ModelCommand()
+        {
+            BriarDump.DumpLiveModels();
+        }
+
         [ConsoleCommand("Briar: registration status", "briar_status")]
         private void StatusCommand()
         {

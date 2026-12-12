@@ -52,6 +52,52 @@ namespace BriarMod
             BriarLog.Info(sb.ToString());
         }
 
+        // Live state of every instance of our model in the scene (lobby display, hero in game...).
+        public static void DumpLiveModels()
+        {
+            StringBuilder sb = new StringBuilder("=== live models\n");
+            Transform[] all = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int n = 0;
+            foreach (Transform t in all.Where(x => x.name == BriarModel.ModelAsset))
+            {
+                n++;
+                Renderer[] rs = t.GetComponentsInChildren<Renderer>(true);
+                Renderer r0 = rs.FirstOrDefault();
+                BriarPoseMirror mirror = t.GetComponent<BriarPoseMirror>();
+                Transform hips = t.Find("Armature/Hips");
+                sb.AppendLine($"#{n} '{Path(t, t.root)}' (root '{t.root.name}') active={t.gameObject.activeInHierarchy}, layer={t.gameObject.layer}, " +
+                              $"pos={t.position}, lossyScale={t.lossyScale}, hips={(hips ? hips.position.ToString() : "-")}, " +
+                              $"mirror={(mirror ? (mirror.enabled ? "on" : "off") : "none")}");
+                sb.AppendLine($"   renderers={rs.Length}, enabled={rs.Count(r => r.enabled)}, visible={rs.Count(r => r.isVisible)}, " +
+                              $"r0: bounds={(r0 ? r0.bounds.ToString() : "-")}, layer={(r0 ? r0.gameObject.layer : -1)}, " +
+                              $"mat={(r0 && r0.sharedMaterial ? r0.sharedMaterial.name : "null")}, shader={(r0 && r0.sharedMaterial ? r0.sharedMaterial.shader.name + " supported=" + r0.sharedMaterial.shader.isSupported : "-")}");
+                Renderer sibling = t.parent != null ? t.parent.GetComponentsInChildren<Renderer>(true).FirstOrDefault(r => !rs.Contains(r)) : null;
+                if (sibling) sb.AppendLine($"   other renderer next to it: '{sibling.name}' layer={sibling.gameObject.layer} enabled={sibling.enabled} visible={sibling.isVisible}");
+            }
+            if (n == 0) sb.AppendLine("no instance of " + BriarModel.ModelAsset + " in the scene");
+
+            // The game's character shader: what our materials should probably use.
+            Skin vesper = DewResources.GetByName<Skin>(BriarRegistry.SourceSkinName);
+            Material body = vesper ? vesper.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(r => r.sharedMaterial).FirstOrDefault(m => m) : null;
+            if (body)
+            {
+                Shader s = body.shader;
+                sb.Append($"game material {body.name}, shader {s.name}, layer of Vesper body={vesper.GetComponentInChildren<SkinnedMeshRenderer>(true).gameObject.layer}, properties: ");
+                for (int i = 0; i < s.GetPropertyCount(); i++)
+                {
+                    string p = s.GetPropertyName(i);
+                    UnityEngine.Rendering.ShaderPropertyType type = s.GetPropertyType(i);
+                    string val = type == UnityEngine.Rendering.ShaderPropertyType.Color ? body.GetColor(p).ToString()
+                               : type == UnityEngine.Rendering.ShaderPropertyType.Texture ? (body.GetTexture(p) ? body.GetTexture(p).name : "none")
+                               : type == UnityEngine.Rendering.ShaderPropertyType.Float || type == UnityEngine.Rendering.ShaderPropertyType.Range ? body.GetFloat(p).ToString("0.###") : type.ToString();
+                    sb.Append($"{p}={val}; ");
+                }
+                sb.AppendLine();
+                sb.AppendLine("keywords: " + string.Join(" ", body.shaderKeywords));
+            }
+            BriarLog.Info(sb.ToString());
+        }
+
         private static void AppendHierarchy(StringBuilder sb, Transform t, int depth, int max)
         {
             sb.AppendLine(new string(' ', depth * 2) + "- " + t.name + $" (scale {t.localScale.x:0.##})");
