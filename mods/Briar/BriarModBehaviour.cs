@@ -12,6 +12,7 @@ namespace BriarMod
 
             BriarLog.Info($"Loading {mod.metadata.id} v{mod.metadata.modVer} from {mod.path}");
             harmony.PatchAll(typeof(BriarModBehaviour).Assembly);
+            BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
             StartCoroutine(BriarRegistry.RegisterWhenReady());
         }
 
@@ -20,6 +21,12 @@ namespace BriarMod
             BriarRegistry.Unregister();
             harmony.UnpatchAll(harmony.Id); // only our patches (see HelloMod)
             BriarLog.Info("Unloaded.");
+        }
+
+        [ConsoleCommand("Briar: describe a stock skin model in the log (default Skin_Vesper_Default)", "briar_dump")]
+        private void DumpCommand()
+        {
+            BriarDump.DumpSkin(BriarRegistry.SourceSkinName);
         }
 
         [ConsoleCommand("Briar: registration status", "briar_status")]

@@ -1,0 +1,246 @@
+// Builds Briar's asset bundle for the mod (step 4: pipeline test with a procedural mannequin).
+//
+// Run from the command line (tools/build-assets.ps1):
+//   Unity.exe -batchmode -quit -projectPath unity/BriarAssets -executeMethod BriarBuild.BuildAll
+// or from the editor menu: Briar > Build All.
+//
+// What it does:
+//   1. ensures a URP pipeline asset is active (so URP shader variants are compiled into the bundle);
+//   2. creates "Briar_TestModel": a humanoid skeleton in T-pose + primitive body parts on the bones,
+//      a Humanoid Avatar built from that skeleton, and an Animator using it (no controller: the game's
+//      own controller and animations are retargeted onto this skeleton at runtime by the mod);
+//   3. builds the "briar" AssetBundle for StandaloneWindows64 and copies it to mods/Briar/assets/briar.bundle.
+// Later (step 6) the mannequin is replaced by Briar's real FBX from Maya, with the same bundle/prefab names.
+
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+public static class BriarBuild
+{
+    public const string BundleName = "briar";
+    public const string ModelName = "Briar_TestModel";
+    private const string Root = "Assets/Briar";
+    private static readonly string ModAssetsDir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../mods/Briar/assets"));
+
+    [MenuItem("Briar/Build All")]
+    public static void BuildAll()
+    {
+        EnsureFolders();
+        EnsureUrp();
+        BuildTestModel();
+        BuildBundle();
+    }
+
+    // ------------------------------------------------------------------ URP
+
+    private static void EnsureUrp()
+    {
+        if (GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset) return;
+        string rendererPath = Root + "/Settings/Briar_URP_Renderer.asset";
+        string assetPath = Root + "/Settings/Briar_URP.asset";
+        UniversalRendererData renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
+        if (renderer == null)
+        {
+            renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
+            AssetDatabase.CreateAsset(renderer, rendererPath);
+        }
+        UniversalRenderPipelineAsset urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(assetPath);
+        if (urp == null)
+        {
+            urp = UniversalRenderPipelineAsset.Create(renderer);
+            AssetDatabase.CreateAsset(urp, assetPath);
+        }
+        GraphicsSettings.defaultRenderPipeline = urp;
+        QualitySettings.renderPipeline = urp;
+        AssetDatabase.SaveAssets();
+        Debug.Log("[BriarBuild] URP pipeline asset created and assigned");
+    }
+
+    // ------------------------------------------------------------------ test model
+
+    // Bone name, parent, local position (metres, T-pose, character faces +Z, its left side is -X), Unity human bone.
+    private static readonly (string name, string parent, Vector3 pos, string human)[] Skeleton =
+    {
+        ("Hips", null, new Vector3(0, 0.95f, 0), "Hips"),
+        ("Spine", "Hips", new Vector3(0, 0.10f, 0), "Spine"),
+        ("Chest", "Spine", new Vector3(0, 0.15f, 0), "Chest"),
+        ("Neck", "Chest", new Vector3(0, 0.22f, 0), "Neck"),
+        ("Head", "Neck", new Vector3(0, 0.08f, 0), "Head"),
+
+        ("LeftShoulder", "Chest", new Vector3(-0.05f, 0.18f, 0), "LeftShoulder"),
+        ("LeftUpperArm", "LeftShoulder", new Vector3(-0.12f, 0, 0), "LeftUpperArm"),
+        ("LeftLowerArm", "LeftUpperArm", new Vector3(-0.26f, 0, 0), "LeftLowerArm"),
+        ("LeftHand", "LeftLowerArm", new Vector3(-0.24f, 0, 0), "LeftHand"),
+        ("RightShoulder", "Chest", new Vector3(0.05f, 0.18f, 0), "RightShoulder"),
+        ("RightUpperArm", "RightShoulder", new Vector3(0.12f, 0, 0), "RightUpperArm"),
+        ("RightLowerArm", "RightUpperArm", new Vector3(0.26f, 0, 0), "RightLowerArm"),
+        ("RightHand", "RightLowerArm", new Vector3(0.24f, 0, 0), "RightHand"),
+
+        ("LeftUpperLeg", "Hips", new Vector3(-0.10f, -0.05f, 0), "LeftUpperLeg"),
+        ("LeftLowerLeg", "LeftUpperLeg", new Vector3(0, -0.42f, 0), "LeftLowerLeg"),
+        ("LeftFoot", "LeftLowerLeg", new Vector3(0, -0.40f, 0), "LeftFoot"),
+        ("LeftToes", "LeftFoot", new Vector3(0, -0.06f, 0.12f), "LeftToes"),
+        ("RightUpperLeg", "Hips", new Vector3(0.10f, -0.05f, 0), "RightUpperLeg"),
+        ("RightLowerLeg", "RightUpperLeg", new Vector3(0, -0.42f, 0), "RightLowerLeg"),
+        ("RightFoot", "RightLowerLeg", new Vector3(0, -0.40f, 0), "RightFoot"),
+        ("RightToes", "RightFoot", new Vector3(0, -0.06f, 0.12f), "RightToes"),
+    };
+
+    private static void BuildTestModel()
+    {
+        Material red = SaveMaterial("Briar_Red", new Color(0.62f, 0.05f, 0.10f));
+        Material dark = SaveMaterial("Briar_Dark", new Color(0.12f, 0.09f, 0.12f));
+        Material skin = SaveMaterial("Briar_Skin", new Color(0.93f, 0.78f, 0.72f));
+
+        GameObject root = new GameObject(ModelName);
+        GameObject armature = new GameObject("Armature");
+        armature.transform.SetParent(root.transform, false);
+
+        Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
+        foreach (var b in Skeleton)
+        {
+            Transform t = new GameObject(b.name).transform;
+            t.SetParent(b.parent == null ? armature.transform : bones[b.parent], false);
+            t.localPosition = b.pos;
+            bones[b.name] = t;
+        }
+
+        // Body: primitives on bones (rigid "mannequin"). A real model uses a SkinnedMeshRenderer instead.
+        Segment(bones["Hips"], bones["Neck"], 0.17f, red, "Torso");
+        Ball(bones["Head"], new Vector3(0, 0.12f, 0), 0.24f, skin, "HeadMesh");
+        Ball(bones["Head"], new Vector3(0, 0.20f, -0.04f), 0.26f, red, "Hair");
+        foreach (string side in new[] { "Left", "Right" })
+        {
+            Segment(bones[side + "UpperArm"], bones[side + "LowerArm"], 0.07f, dark, side + "UpperArmMesh");
+            Segment(bones[side + "LowerArm"], bones[side + "Hand"], 0.06f, skin, side + "LowerArmMesh");
+            Ball(bones[side + "Hand"], new Vector3(side == "Left" ? -0.05f : 0.05f, 0, 0), 0.10f, skin, side + "HandMesh");
+            Segment(bones[side + "UpperLeg"], bones[side + "LowerLeg"], 0.09f, dark, side + "UpperLegMesh");
+            Segment(bones[side + "LowerLeg"], bones[side + "Foot"], 0.07f, red, side + "LowerLegMesh");
+            Segment(bones[side + "Foot"], bones[side + "Toes"], 0.06f, dark, side + "FootMesh");
+        }
+
+        Avatar avatar = BuildAvatar(root);
+        Animator animator = root.AddComponent<Animator>();
+        animator.avatar = avatar;
+        animator.applyRootMotion = false;
+
+        string prefabPath = Root + "/" + ModelName + ".prefab";
+        PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        Object.DestroyImmediate(root);
+        AssetImporter.GetAtPath(prefabPath).assetBundleName = BundleName;
+        Debug.Log($"[BriarBuild] {prefabPath} saved (avatar human={avatar.isHuman}, valid={avatar.isValid})");
+    }
+
+    private static Avatar BuildAvatar(GameObject root)
+    {
+        List<HumanBone> human = new List<HumanBone>();
+        foreach (var b in Skeleton)
+        {
+            HumanBone hb = new HumanBone { boneName = b.name, humanName = HumanName(b.human) };
+            hb.limit.useDefaultValues = true;
+            human.Add(hb);
+        }
+        List<SkeletonBone> skeleton = new List<SkeletonBone>();
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            skeleton.Add(new SkeletonBone { name = t.name, position = t.localPosition, rotation = t.localRotation, scale = t.localScale });
+        }
+        HumanDescription desc = new HumanDescription
+        {
+            human = human.ToArray(),
+            skeleton = skeleton.ToArray(),
+            upperArmTwist = 0.5f, lowerArmTwist = 0.5f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
+            armStretch = 0.05f, legStretch = 0.05f, feetSpacing = 0f, hasTranslationDoF = false
+        };
+        Avatar avatar = AvatarBuilder.BuildHumanAvatar(root, desc);
+        avatar.name = ModelName + "_Avatar";
+        string path = Root + "/" + avatar.name + ".asset";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(avatar, path);
+        AssetImporter.GetAtPath(path).assetBundleName = BundleName;
+        return avatar;
+    }
+
+    // "LeftUpperArm" -> "Left UpperArm" style names used by HumanTrait.BoneName.
+    private static string HumanName(string compact)
+    {
+        foreach (string n in HumanTrait.BoneName)
+        {
+            if (n.Replace(" ", "") == compact) return n;
+        }
+        throw new System.Exception("Unknown human bone " + compact);
+    }
+
+    private static void Segment(Transform from, Transform to, float radius, Material mat, string name)
+    {
+        GameObject g = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        Object.DestroyImmediate(g.GetComponent<Collider>());
+        g.name = name;
+        g.transform.SetParent(from, false);
+        Vector3 local = from.InverseTransformPoint(to.position);
+        g.transform.localPosition = local * 0.5f;
+        g.transform.localRotation = Quaternion.FromToRotation(Vector3.up, local.normalized);
+        g.transform.localScale = new Vector3(radius * 2f, local.magnitude * 0.5f + radius * 0.5f, radius * 2f);
+        g.GetComponent<Renderer>().sharedMaterial = mat;
+    }
+
+    private static void Ball(Transform parent, Vector3 offset, float size, Material mat, string name)
+    {
+        GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Object.DestroyImmediate(g.GetComponent<Collider>());
+        g.name = name;
+        g.transform.SetParent(parent, false);
+        g.transform.localPosition = offset;
+        g.transform.localScale = Vector3.one * size;
+        g.GetComponent<Renderer>().sharedMaterial = mat;
+    }
+
+    private static Material SaveMaterial(string name, Color color)
+    {
+        string path = Root + "/Materials/" + name + ".mat";
+        Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null)
+        {
+            m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            AssetDatabase.CreateAsset(m, path);
+        }
+        m.SetColor("_BaseColor", color);
+        m.SetFloat("_Smoothness", 0.2f);
+        EditorUtility.SetDirty(m);
+        AssetImporter.GetAtPath(path).assetBundleName = BundleName;
+        return m;
+    }
+
+    // ------------------------------------------------------------------ bundle
+
+    private static void BuildBundle()
+    {
+        AssetDatabase.SaveAssets();
+        string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Build/StandaloneWindows64"));
+        Directory.CreateDirectory(outDir);
+        AssetBundleManifest manifest = BuildPipeline.BuildAssetBundles(outDir, BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneWindows64);
+        if (manifest == null) throw new System.Exception("[BriarBuild] BuildAssetBundles failed");
+
+        Directory.CreateDirectory(ModAssetsDir);
+        string dst = Path.Combine(ModAssetsDir, BundleName + ".bundle");
+        File.Copy(Path.Combine(outDir, BundleName), dst, true);
+        Debug.Log($"[BriarBuild] Bundle built: {dst} ({new FileInfo(dst).Length / 1024} KB), assets: " +
+                  string.Join(", ", AssetDatabase.GetAssetPathsFromAssetBundle(BundleName)));
+    }
+
+    private static void EnsureFolders()
+    {
+        foreach (string f in new[] { Root, Root + "/Materials", Root + "/Settings" })
+        {
+            if (!AssetDatabase.IsValidFolder(f))
+            {
+                string parent = Path.GetDirectoryName(f).Replace('\\', '/');
+                AssetDatabase.CreateFolder(parent, Path.GetFileName(f));
+            }
+        }
+    }
+}

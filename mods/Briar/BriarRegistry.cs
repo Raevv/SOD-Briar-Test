@@ -130,6 +130,7 @@ namespace BriarMod
             skin.requiredLevel = 0;
             skin.generatedFromServer = false;
             skin.dlcIds = new string[0];
+            BriarModel.ApplyToSkin(skin); // step 4: our model from briar.bundle (no-op if the bundle is missing)
             return skin;
         }
 
@@ -408,6 +409,7 @@ namespace BriarMod
             _entries.Clear();
             ObjectsByGuid.Clear();
             if (_root != null) Object.Destroy(_root);
+            BriarModel.Unload();
             _root = null;
             HeroPrefab = null;
             DefaultSkin = null;

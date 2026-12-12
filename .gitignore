@@ -31,3 +31,15 @@ assets-source/
 Thumbs.db
 .DS_Store
 *.log
+
+# Unity project (unity/BriarAssets): only Assets/Editor scripts, Packages and ProjectSettings are versioned.
+unity/BriarAssets/Build/
+unity/BriarAssets/Assets/Briar/
+unity/BriarAssets/Assets/Briar.meta
+unity/BriarAssets/Assets/Settings/
+unity/BriarAssets/Assets/Settings.meta
+unity/BriarAssets/Assets/*.asset
+unity/BriarAssets/Assets/*.asset.meta
+*.csproj.user
+unity/BriarAssets/*.csproj
+unity/BriarAssets/*.sln

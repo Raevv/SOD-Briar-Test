@@ -28,7 +28,9 @@ Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D
 .\tools\deploy.ps1 -Mod HelloMod -Build  # compile puis copie DLL + about/ (+ assets/, overrides/) dans <Jeu>\Mods\HelloMod
 .\tools\log.ps1                        # fin du Player.log filtrée (erreurs, [DewMod], [NomDuMod])
 .\tools\log.ps1 -Follow                # suivi en direct ; -All sans filtre ; -Extra 'regex'
+.\tools\build-assets.ps1               # Unity 6000.0.77f1 batchmode -> mods/Briar/assets/briar.bundle (projet unity/BriarAssets fermé dans l'éditeur)
 ```
+`briar.bundle` est un fichier généré (non versionné) : sur un clone neuf, lancer `build-assets` avant `deploy -Mod Briar`.
 Si PowerShell refuse les scripts (« running scripts is disabled », réglage par défaut de Windows) : utiliser les raccourcis `tools\build.cmd`, `tools\deploy.cmd`, `tools\log.cmd` (mêmes arguments, autorisation pour cet appel seulement), ou `Set-ExecutionPolicy -Scope Process Bypass` dans la fenêtre.
 
 `GameDir` vient de `mods/Directory.Build.props` (surcharge : `-p:GameDir=...` ou variable d'env `SOD_GAME_DIR`). Les DLL du jeu sont référencées sur place (`Private=False`), jamais copiées.
@@ -38,8 +40,10 @@ Si PowerShell refuse les scripts (« running scripts is disabled », réglage pa
 mods/                 mes mods (un dossier = un mod : *.csproj, *.cs, about/metadata.json, about/description.txt, assets/)
   Directory.Build.props  GameDir + réglages du template + références communes aux DLL du jeu
   HelloMod/           mod de test (log au chargement/déchargement, commande console `hellomod`)
-  Briar/              le mod Briar (étape 1 : héros placeholder cloné de Vesper ; commande console `briar_status`)
-tools/                build.ps1, deploy.ps1, log.ps1, common.ps1
+  Briar/              le mod Briar (héros cloné de Vesper, attaque, Q ; modèle via bundle ; commandes `briar_status`, `briar_dump`)
+unity/BriarAssets/    projet Unity 6000.0.77f1 (URP 17.0.4) ; Assets/Editor/BriarBuild.cs génère le modèle et construit le bundle
+                      (versionnés : Assets/Editor, Packages, ProjectSettings ; Assets/Briar et Build/ sont générés)
+tools/                build.ps1, deploy.ps1, log.ps1, build-assets.ps1, common.ps1 (+ raccourcis .cmd)
 docs/HERO_MOD_GUIDE.md  guide technique complet (À LIRE avant de toucher au héros)
 docs/official/        clone de LizardSmoothie/ShapeOfDreamsModDocs (non versionné)
 docs/community/       clone de 0x42697262/ShapeOfDreams-Mods ; manuel dans modding/01-11 (non versionné)
