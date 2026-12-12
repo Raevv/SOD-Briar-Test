@@ -68,7 +68,7 @@ Autres composants du prefab (vus dans le clonage de Yone, `references/Yone/src/Y
 - ⚠️ Il faut donc que le profil contienne des entrées pour le nouveau héros : le jeu les crée dans `DewProfile.Validate()` (`Dew.Core/DewProfile.cs` l.714 parcourt `Dew.allHeroes`). Les 3 mods patchent `DewProfile.Validate` et `DewProfileStats.Validate`. Il faut aussi un **Skin par défaut** (`Skin.cs`, `category = "Hero_X"`).
 - Le jeu nettoie le profil des héros inconnus (l.780 : supprime les clés absentes de `allHeroes`) : si le mod est désactivé, les données du héros dans la sauvegarde peuvent être purgées (⚠️ à tester).
 
-- ✅ **Piège vérifié (récompense au lancement)** : si on quitte le jeu pendant une partie, la partie est récompensée au lancement suivant, sur l'écran titre (`DewSave.profileMain.lastUnrewardedGameResult` -> `UI_PlayRewardAnnouncer.CheckReward`). Les mods se chargent alors que l'écran titre est déjà affiché : pour une partie avec un héros moddé, l'écran de maîtrise plante (`UI_HeroIcon.Setup`, héros encore inconnu) et reste bloqué avec son contenu par défaut (nom coréen, niveau 14, icône de Mist). Correctif : `mods/Briar/BriarRewardFix.cs` rejoue la maîtrise une fois Briar enregistrée.
+- ✅ **Piège vérifié, correctif confirmé en jeu (récompense au lancement)** : si on quitte le jeu pendant une partie, la partie est récompensée au lancement suivant, sur l'écran titre (`DewSave.profileMain.lastUnrewardedGameResult` -> `UI_PlayRewardAnnouncer.CheckReward`). Les mods se chargent alors que l'écran titre est déjà affiché : pour une partie avec un héros moddé, l'écran de maîtrise plante (`UI_HeroIcon.Setup`, héros encore inconnu) et reste bloqué avec son contenu par défaut (nom coréen, niveau 14, icône de Mist). Correctif : `mods/Briar/BriarRewardFix.cs` rejoue la maîtrise une fois Briar enregistrée.
 ### 1.5 Compétences ✅
 `Dew.Core/HeroSkill.cs` :
 - Emplacements `HeroSkillLocation` : `Q, W, E, R, Identity, Movement`.
@@ -228,10 +228,11 @@ Export `.glb` depuis Maya (ou Blender) → chargé par un parseur maison. Pas de
    Les composants du jeu (`EntityModel`…) ne sont pas disponibles dans un projet Unity vierge ⚠️. Deux solutions : a) ajouter `EntityModel` à l'exécution et le remplir par code ; b) mettre les DLL du jeu dans le projet Unity (localement seulement, jamais versionnées) pour pouvoir poser ces composants dans l'éditeur. Commencer par a).
 6. Construire le bundle (script éditeur `BuildPipeline.BuildAssetBundles(..., BuildTarget.StandaloneWindows64)`), nommé par ex. `briar.bundle`, copié dans `mods/Briar/assets/`.
 7. **Chargement dans le mod** : `AssetBundle.LoadFromFile(Path.Combine(mod.path, "assets/briar.bundle"))` dans `Awake`, `LoadAsset<GameObject>("Briar_Model")` ; à l'enregistrement du héros, remplacer le modèle du clone (`EntityVisual.model` / skin) par ce prefab ; `bundle.Unload(true)` dans `OnDestroy`.
-8. Animations de compétences : créer des `DewAnimationClip` à l'exécution (`ScriptableObject.CreateInstance`) pointant vers les `AnimationClip` du bundle ⚠️ (structure `DewAnimationEntry` à étudier).
+8. Animations de compétences : ✅ fait autrement, voir §8.4 (patch de `EntityAnimation.ResolveAbilityClip`, sans passer par le réseau).
 
-### 4.6 Note pour plus tard : assets de LoL (rien n'est fait maintenant)
-- Modèles, textures et animations de LoL sont dans les fichiers `.wad.client` du client LoL. Outils communautaires : **Obsidian** (explorateur et extracteur WAD), **lol2gltf** (conversion skn/skl/anm → glTF), puis import dans Maya ou Blender.
+### 4.6 Assets de LoL (utilisés localement depuis le 2026-12-12)
+- **Utilisé pour Briar** : `assets-source/briar.glb`, téléchargé par l'utilisateur sur modelviewer.lol (1 maillage, 152 os, 96 animations, 2 textures, **aucun effet visuel** : le site lit les effets à part dans les fichiers de LoL). Copié dans `unity/BriarAssets/Assets/LoL/`, importé par **glTFast 6.22.0**. Rien n'est versionné (`.gitignore` : `assets-source/`, `Assets/LoL/`, `*.glb`, `*.gltf`, `*.fbx`, `*.bundle`).
+- Autres pistes : modèles, textures et animations de LoL sont dans les fichiers `.wad.client` du client LoL. Outils communautaires : **Obsidian** (explorateur et extracteur WAD), **lol2gltf** (conversion skn/skl/anm → glTF), puis import dans Maya ou Blender.
 - Tout fichier extrait va dans `assets-source/` (ignoré par git). **Ne jamais versionner ni redistribuer d'assets Riot** dans ce dépôt. Pour une publication Workshop, vérifier d'abord les conditions de Riot (« Legal Jibber Jabber ») et de Lizard Smoothie (Modding Terms of Service) ; l'option la plus sûre reste un modèle fait main inspiré de Briar.
 
 ---
@@ -255,12 +256,12 @@ Unity : **6000.0.77f1** installé le 2026-12-12 (Windows Build Support Mono). N�
 | # | Étape | Test de réussite |
 |---|---|---|
 | 0 | ✅ Setup + HelloMod (fait) | `[HelloMod] Loaded…` dans le log, commande `hellomod` |
-| 1 | ✅ *Testé le 2026-12-12 : sélection dans le lobby + partie solo OK, 0 exception (reste à tester : désactiver/réactiver le mod).* **Héros placeholder** : `Hero_Briar` cloné depuis `Hero_Vesper` (mêlée) avec les compétences de Vesper ; enregistrement dans `DewResources.database` + `Dew._allHeroes` ; nom localisé `Hero_Briar_Name` ; profil (patch `DewProfile.Validate`) ; skin par défaut ; nettoyage complet dans `OnDestroy`. | Briar apparaît dans la liste du lobby, on lance une partie solo avec, et désactiver puis réactiver le mod ne casse rien. |
+| 1 | ✅ *Testé le 2026-12-12 : sélection dans le lobby + partie solo OK, déchargement propre, 0 exception ; écran de maîtrise bloqué au lancement corrigé (`BriarRewardFix`, confirmé). Reste : désactiver/réactiver sans redémarrer.* **Héros placeholder** : `Hero_Briar` cloné depuis `Hero_Vesper` (mêlée) avec les compétences de Vesper ; enregistrement dans `DewResources.database` + `Dew._allHeroes` ; nom localisé `Hero_Briar_Name` ; profil (patch `DewProfile.Validate`) ; skin par défaut ; nettoyage complet dans `OnDestroy`. | Briar apparaît dans la liste du lobby, on lance une partie solo avec, et désactiver puis réactiver le mod ne casse rien. |
 | 2 | ✅ *Testé le 2026-12-12 : coups normaux et critiques (`Ai_Briar_Attack[_Crit]`) sur props et monstres, déchargement propre, 0 exception.* **Attaque de base** propre (`At_Briar_Attack` + `Ai_` cloné de `Ai_Atk_VesperMace`) | Coups et dégâts corrects dans le log |
 | 3 | ✅ *Testé le 2026-12-12 (`mods/Briar/BriarQ.cs`, clone du souvenir commun Chomp) : bond, ~122 dégâts, étourdissement, -20 % armure, soin ; 0 exception.* **Premier sort (Q)** avec visuel temporaire (VFX existant du jeu) : `St_Briar_Q` + `Ai_Briar_Q`, ciblage `Target`, dégâts `ScalingValue`, cooldown | Sort lancé, cooldown affiché, dégâts appliqués côté serveur |
 | 4 | ✅ *Validé le 2026-12-12 (mannequin visible et animé, après passage au shader `Dew/Dew Entity`) : projet `unity/BriarAssets` (mannequin humanoïde généré par `BriarBuild.cs`), `tools/build-assets.ps1`, `mods/Briar/BriarModel.cs` (corps de Vesper masqué, pose recopiée par retargeting humanoïde `HumanPoseHandler`).* **Valider le pipeline d'assets** : un cube ou mannequin animé en AssetBundle (Unity 6000.0.77f1) affiché comme modèle | Modèle visible dans le lobby et en jeu, animations idle et course |
-| 5 | **Autres sorts** : W, E (ou dash `Movement`), R, Identity (passif) | Chaque sort testé seul |
-| 6 | **Modèle et animations de Briar** (Maya → FBX → bundle), icônes, localisation FR/EN | Visuel final, animations synchronisées avec les sorts |
+| 5 | ⏳ *À faire. Décision en attente (§9.1) : où placer W et E.* **Autres sorts** : Identity (passif *Crimson Curse*), R (*Certain Death*), Movement, W/E | Chaque sort testé seul |
+| 6 | 🟡 *En partie fait le 2026-12-12 : vrai modèle (`briar.glb` → glTFast → bundle), shader du jeu, animations propres (idle, course, mort, attaques A+B, Q Spell1_mid+Exit). Reste : course latérale/arrière, icônes, textes FR/EN, effets visuels (§9.2).* **Modèle et animations de Briar**, icônes, localisation FR/EN | Visuel final, animations synchronisées avec les sorts |
 | 7 | **Co-op** : 2 PC (ou 2 instances), même version du mod ; vérification de version hôte/client par message réseau ; VFX répliqués | L'hôte et le client voient la même chose, sans erreur dans les 2 logs |
 | 8 | Équilibrage (JSON Overrides possibles), étoiles de constellation (optionnel), publication éventuelle | – |
 
@@ -283,3 +284,76 @@ Conseils : une étape = un commit ; tester après chaque `deploy.ps1` avec `log.
 | Localisation | `decompiled/Dew.Core/DewLocalization.cs`, `DewInternal/PerLanguageLocalizationData.cs` |
 | Exemple Lacerta | `decompiled/Dew.Contents/Hero_Lacerta.cs`, `At_Atk_LacertaRifle.cs`, `Ai_R_QuickTrigger*.cs`, `St_Q_IncendiaryRounds.cs` |
 | Exemple mod | `references/Yone/src/YoneTravelerRegistry.cs`, `YoneRuntimeResourceCompatibility.cs`, `St_Yone_SpiritCleave.cs`, `Ai_Yone_SpiritCleave.cs`, `YoneBasicAttackVfxReplication.cs`, `YoneModVersionCheck.cs` |
+| Mod Briar (notre code) | voir §8.2 |
+
+---
+
+## 8. Recette : ajouter un autre personnage (processus validé avec Briar)
+
+Tout ce qui suit a été **vérifié en jeu** avec Briar (décembre 2026, jeu r.1.4.2.1_s). Pour un nouveau héros « X », copier `mods/Briar` et le projet Unity, puis suivre ces étapes dans l'ordre : chaque étape se teste en jeu avant la suivante.
+
+### 8.1 Étapes
+| # | Étape | Fichiers Briar à imiter | Test |
+|---|---|---|---|
+| 1 | Créer le mod : copier `mods/Briar` → `mods/X`, renommer `Briar` → `X` partout (classes, `about/metadata.json` : **nouvel `id`**, GUIDs `local.sodmodding.x.*`, **plage d'assetIds Mirror unique**, ex. `0x58000000+n`), logs préfixés `[X]` | tout le dossier | `build` sans erreur |
+| 2 | Héros placeholder : cloner un héros du jeu de même rôle (`CloneAs<Hero_X>`), skin par défaut `Skin_X_Default`, inscription `DewResources.database` + `Dew._allHeroes`, entrées de profil, textes `Hero_X_Name/_Subtitle/_Description` | `Hero_Briar.cs`, `BriarRegistry.cs` (`CreateHero`, `CreateSkin`, `Register`, `EnsureProfileEntries`), `BriarPatches.cs` | X sélectionnable, partie solo OK |
+| 3 | Attaque de base : cloner `At_`/`Ai_`/`Ai_..._Crit` d'un héros proche (`MeleeAttackInstance` mêlée, `AttackProjectile` distance), rebrancher `configs[0/1].spawnedInstanceRef`, puis `EntityAbility.attackAbilityPreset` | `BriarAttack.cs`, `BriarRegistry.CreateBasicAttack` | lignes `hit #…` dans le log, critiques compris |
+| 4 | Sorts : chercher dans `decompiled/Dew.Contents` un sort du jeu au comportement proche (`St_`/`Ai_`), le cloner, réécrire la logique serveur dans notre `Ai_` en **gardant les noms de champs** du sort cloné (description et valeurs reprises automatiquement), `rarity = Character`, `excludeFromPool`, `type` (Normal/Ultimate), brancher sur `HeroSkill.loadoutQ/R/Trait/Movement`, ajouter à `Dew._allSkills` + profil + textes | `BriarQ.cs`, `BriarRegistry.CreateQ`, `BriarTexts.EnsureSkillTexts` | sort lancé, effets dans le log |
+| 5 | Modèle : `.glb` (ou FBX) dans `unity/BriarAssets/Assets/LoL/` (non versionné) → prefab + clips dans le bundle par `BriarBuild.BuildBriarModel` → `tools/build-assets` | `BriarBuild.cs` (listes `BriarClips`, `JoinedClips`) | `Bundle built` dans le log Unity |
+| 6 | Affichage : le mod remplace les renderers du skin cloné par le modèle, **convertit les matériaux vers le shader du jeu** et donne au modèle l'Animator du jeu | `BriarModel.cs` (`ApplyToSkin`, `ConvertMaterials`) | modèle visible (pas seulement son ombre) |
+| 7 | Animations : clips de base dans `EntityModel` (idle/run/stagger/death/lobby), animations de sorts par `ResolveAbilityClip` (§8.4) | `BriarModel.ConfigureNativeClips`, `BriarAnimations.cs` | animations jouées à la bonne vitesse |
+| 8 | Effets visuels, icônes, textes FR/EN, co-op | §9.2, étape 7 de §6 | – |
+
+### 8.2 Carte du code Briar (ce qui est générique / spécifique)
+| Fichier | Rôle | À adapter pour X |
+|---|---|---|
+| `BriarModBehaviour.cs` | point d'entrée : Harmony, bundle, enregistrement, commandes `briar_status/_dump/_model` | noms |
+| `BriarRegistry.cs` | clonage (`CloneAs<T>` générique), inscription base de ressources, listes de types, profil, désinscription | constantes (noms, GUIDs, assetIds, héros/sorts sources) |
+| `BriarPatches.cs` | `DewResources.LoadRaw/Preload`, filtres `IsHero/Skill/SkinIncludedInGame`, textes UI + sorts | préfixes `Hero_X`, `St_X`, textes |
+| `BriarAttack.cs`, `BriarQ.cs` | classes du jeu propres au héros (`At_`, `Ai_`, `St_`) | entièrement spécifiques |
+| `BriarModel.cs` | chargement du bundle, remplacement du modèle, conversion des matériaux, clips de base | noms de clips |
+| `BriarAnimations.cs` | animations de sorts : table nom d'animation du jeu → clip du héros, durées imposées | table `Pick`, `FixedDuration` |
+| `BriarRewardFix.cs` | rejoue l'écran de maîtrise bloqué au lancement | nom du héros |
+| `BriarDump.cs` | diagnostics (structure d'un skin, état des modèles en jeu, propriétés du shader) | générique |
+| `unity/.../Editor/BriarBuild.cs` | génération du prefab, des clips (boucles, fusions) et du bundle | `GlbPath`, listes de clips |
+| `unity/.../Editor/BriarInspect.cs` | rapport d'import d'un `.glb` (taille, os, clips) | chemin du fichier |
+
+> Si un 2e héros est réellement lancé : factoriser d'abord les parties génériques (`CloneAs`, `Register`, `ConvertMaterials`, patches de ressources) dans une petite bibliothèque partagée, pour ne pas dupliquer les patches Harmony entre deux mods.
+
+### 8.3 Pièges vérifiés (à relire avant de commencer)
+1. **Shader** : un matériau URP/Lit venant d'un bundle ne dessine que son ombre ; utiliser une copie du matériau d'un héros (`Dew/Dew Entity`) avec notre `_BaseMap`/`_BaseColor` (§4 option B).
+2. **Liste des héros et des sorts** construite avant le chargement des mods : injecter dans `Dew._allHeroes`, `_allSkills`, `_allHeroSkills` (réflexion), retirer au déchargement.
+3. **Profil** : `heroes`, `heroLoadouts` (5 entrées, `Validate_Imp`), `heroUnlockedStarSlots`, `heroEquippedAccs`, `heroSelectedSkins`, `receivedLevelUpRewards`, `skills[St_...]`, `profileStats.heroes`, **et `preferredGameSettings[*].heroSelectedLoadoutIndex`** (sinon `KeyNotFoundException` au clic dans le lobby).
+4. **Whitelists** du profil de build : patcher `Dew.IsHeroIncludedInGame`, `IsSkillIncludedInGame` (sinon le sort disparaît du loadout), `IsSkinIncludedInGame`.
+5. **AssetRef** : un `new AssetRef<T>(obj)` exige que `obj` soit déjà inscrit dans la base (`GetGuidOfAsset`) : enregistrer les objets **avant** de les référencer.
+6. **Champs `internal`** de `TriggerConfig` (`_cooldownTime`…) : utiliser les propriétés publiques (`cooldownTime`).
+7. **Animator** : le jeu prend `model.GetComponentInChildren<Animator>()` ; mettre le nôtre en premier enfant et supprimer celui du héros cloné.
+8. **Durée des animations de sorts** : le jeu étire chaque clip sur la durée de son animation d'origine (attaque de Vesper 1,2 s, Chomp 0,5 s). Fusionner les clips enchaînés dans LoL (A+B) et imposer une durée si besoin (`FixedDuration`).
+9. **Rechargement du mod** : une nouvelle copie de l'assembly arrive avant la destruction de l'ancienne ; libérer l'ancien bundle avant de recharger (`BriarModel.Load`).
+10. **Écran de maîtrise au lancement** (§1.4) : `BriarRewardFix`.
+11. **Coexistence** avec les mods de richie (Yone/Nasus/Ezreal) : ils clonent aussi Vesper et patchent les mêmes méthodes ; nos patchs ne répondent qu'à nos propres GUIDs/noms. Leur bruit au démarrage (`GetByShortTypeName failed with name: Se_Star_Yone_…`) n'est pas un problème.
+12. **PowerShell** : scripts bloqués par défaut sous Windows → `tools\*.cmd`. Dans les scripts, éviter les noms de fonctions qui sont des alias (`R`, `rd`…) et écrire les fichiers en UTF-8 (`[IO.File]::WriteAllText(..., UTF8Encoding($false))`), sinon les accents sont abîmés.
+
+### 8.4 Animations : comment c'est branché (vérifié)
+- **Clips de base** : `EntityModel.idle`, `runForwardClip`…`runForwardLeftClip` (locomotion 8 directions), `stagger`, `death`, `lobby` (doit boucler). Appliqués par le jeu dans `EntityAnimation.SetupModel` via un `AnimatorOverrideController` du contrôleur du jeu (`Base Controller`, donné à notre Animator).
+- **Animations de sorts** : le serveur envoie un `DewAnimationClip` par RPC ; chaque machine le résout dans `EntityAnimation.ResolveAbilityClip`. Notre postfix y renvoie une copie dont les `entries[i].rawClip` sont nos clips (`trimRange` = clip entier, `duration` = celle du jeu ou imposée). Purement local, rien à synchroniser.
+- Noms d'animations du jeu vus pour Briar : `newAtk` (attaque de Vesper, 2 entrées, 1,2 s), `animVesperMaceCritSwingStart` (0,5 s) / `...CritSwingEnd` (1,2 s), `animChomp` (0,5 s). Les nouveaux noms apparaissent dans le log (`Ability animation '…' -> Briar: …`) pour compléter la table.
+
+---
+
+## 9. Briar : ce qui reste ouvert (à reprendre en priorité)
+
+### 9.1 Décision en attente : placement de W et E
+Un Traveler n'a que **Q, R, Identité, Mouvement** ; W/E sont des souvenirs ramassés en partie. Options proposées à l'utilisateur (pas encore tranché) :
+1. **W *Blood Frenzy* sur Mouvement** (bond + frénésie), **E en souvenir commun** *(recommandé)* ;
+2. W et E en souvenirs communs, dash simple sur Mouvement ;
+3. frénésie fusionnée dans R et l'Identité, E en souvenir commun, dash simple.
+Dans tous les cas : Identité = *Crimson Curse* (saignement + soin bonifié à vie basse), R = *Certain Death* (clips `spell4_*`). Ordre proposé : Identité → R → Mouvement/W → E.
+
+### 9.2 Effets visuels (VFX)
+- `briar.glb` ne contient **aucun effet**. Les mods de richie re-simulent les particules de LoL (définitions extraites des fichiers du jeu, ~2 300 émetteurs, 651 textures, ~100 classes C#) : fidèle mais énorme.
+- **Plan retenu (proposé)** : d'abord recolorer des effets du jeu (rapide, déjà synchronisés en réseau), puis recréer les effets marquants dans Unity (Particle System, Trail Renderer sur les os des mains) à partir des **textures PNG** que l'utilisateur peut télécharger (à ranger dans `assets-source/vfx/<sort>/`, non versionné), déclenchés par des AnimationEvents ou depuis les sorts.
+- **À tester en premier** : que le jeu affiche nos shaders de particules (risque identique au shader Lit des corps ; sinon copier un matériau d'effet du jeu et y mettre nos textures).
+
+### 9.3 Petits restes
+- Course latérale/arrière (même clip que la course avant pour l'instant) ; 3e variante d'attaque `Attack3_AB` inutilisée (l'attaque de Vesper n'a que 2 entrées) ; icônes du héros et des sorts ; textes FR/EN ; désactivation/réactivation du mod sans redémarrer ; co-op (étape 7).

@@ -2,6 +2,21 @@
 
 But : ajouter **Briar** (League of Legends) comme Traveler jouable dans *Shape of Dreams* (Unity, Lizard Smoothie, Steam App ID 2444750).
 Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D (Maya, Substance). Expliquer brièvement, avancer par petites étapes testables, répondre en français.
+L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi tester puis lire `Player.log` (lignes `[Briar]`).
+
+## Reprise : état du projet (mis à jour le 2026-12-12)
+**Fait et testé en jeu** (détail : `docs/HERO_MOD_GUIDE.md` §6) :
+- Briar sélectionnable dans le lobby, partie solo OK (héros cloné de Vesper, enregistré à l'exécution).
+- Attaque de base propre (normale + critique) ; **Q Head Rush** (bond, dégâts, étourdissement, -20 % armure, soin ; cloné du souvenir Chomp).
+- **Vrai modèle de Briar** (`assets-source/briar.glb` → Unity/glTFast → `briar.bundle`) au shader du jeu, avec ses animations : idle, course, mort, attaques `Attack*_A+_B` fusionnées, Q `Spell1_mid+Spell1_Exit` sur 0,75 s.
+- Écran de maîtrise bloqué au lancement : corrigé (`BriarRewardFix`).
+
+**Prochaines étapes, à demander à l'utilisateur avant de coder** (guide §9) :
+1. **Décision W/E** (§9.1) : options 1/2/3, la 1 est recommandée (W *Blood Frenzy* sur Mouvement, E en souvenir commun). Ensuite : Identité *Crimson Curse* → R *Certain Death* → Mouvement → E.
+2. **Effets visuels** (§9.2) : l'utilisateur peut fournir des PNG de textures LoL dans `assets-source/vfx/<sort>/` ; d'abord vérifier que le jeu affiche nos particules.
+3. Petits restes (§9.3) : course latérale/arrière, icônes, textes FR/EN, co-op.
+
+**Créer un autre personnage plus tard** : suivre la recette du guide **§8** (étapes, carte du code générique/spécifique, pièges vérifiés).
 
 ## Chemins
 | Quoi | Chemin |
@@ -30,7 +45,8 @@ Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D
 .\tools\log.ps1 -Follow                # suivi en direct ; -All sans filtre ; -Extra 'regex'
 .\tools\build-assets.ps1               # Unity 6000.0.77f1 batchmode -> mods/Briar/assets/briar.bundle (projet unity/BriarAssets fermé dans l'éditeur)
 ```
-`briar.bundle` est un fichier généré (non versionné) : sur un clone neuf, lancer `build-assets` avant `deploy -Mod Briar`.
+`briar.bundle` est un fichier généré (non versionné) : sur un clone neuf, copier `assets-source/briar.glb` dans `unity/BriarAssets/Assets/LoL/`, lancer `build-assets` puis `deploy -Mod Briar`.
+Changer une durée d'animation ou un clip de sort = modifier `BriarAnimations.cs` puis `deploy -Build` (pas besoin de rebuild Unity) ; ajouter un clip ou une fusion = `BriarBuild.cs` puis `build-assets` + `deploy`.
 Si PowerShell refuse les scripts (« running scripts is disabled », réglage par défaut de Windows) : utiliser les raccourcis `tools\build.cmd`, `tools\deploy.cmd`, `tools\log.cmd` (mêmes arguments, autorisation pour cet appel seulement), ou `Set-ExecutionPolicy -Scope Process Bypass` dans la fenêtre.
 
 `GameDir` vient de `mods/Directory.Build.props` (surcharge : `-p:GameDir=...` ou variable d'env `SOD_GAME_DIR`). Les DLL du jeu sont référencées sur place (`Private=False`), jamais copiées.
@@ -40,16 +56,27 @@ Si PowerShell refuse les scripts (« running scripts is disabled », réglage pa
 mods/                 mes mods (un dossier = un mod : *.csproj, *.cs, about/metadata.json, about/description.txt, assets/)
   Directory.Build.props  GameDir + réglages du template + références communes aux DLL du jeu
   HelloMod/           mod de test (log au chargement/déchargement, commande console `hellomod`)
-  Briar/              le mod Briar (héros cloné de Vesper, attaque, Q ; modèle via bundle ; commandes `briar_status`, `briar_dump`)
-unity/BriarAssets/    projet Unity 6000.0.77f1 (URP 17.0.4) ; Assets/Editor/BriarBuild.cs génère le modèle et construit le bundle
-                      (versionnés : Assets/Editor, Packages, ProjectSettings ; Assets/Briar et Build/ sont générés)
+  Briar/              le mod Briar (rôle de chaque fichier : guide §8.2)
+    BriarModBehaviour.cs  entrée ; commandes console briar_status, briar_dump (skin de Vesper), briar_model (modèles en jeu + shader)
+    BriarRegistry.cs      clonage CloneAs<T>, inscription DewResources/Dew._allHeroes/_allSkills, profil, désinscription
+    BriarPatches.cs       patches ressources (LoadRaw/Preload), filtres Is*IncludedInGame, textes UI et sorts
+    Hero_Briar.cs, BriarAttack.cs, BriarQ.cs   classes du héros, de l'attaque, du Q
+    BriarModel.cs         bundle, remplacement du modèle, conversion vers le shader Dew/Dew Entity, clips de base
+    BriarAnimations.cs    animations de sorts (patch ResolveAbilityClip : table Pick, durées FixedDuration)
+    BriarRewardFix.cs, BriarDump.cs, BriarLog.cs
+    assets/briar.bundle   généré par build-assets (non versionné)
+unity/BriarAssets/    projet Unity 6000.0.77f1 (URP 17.0.4, glTFast 6.22.0)
+    Assets/Editor/BriarBuild.cs    prefab Briar_Model + clips (BriarClips, JoinedClips) + mannequin de test -> bundle
+    Assets/Editor/BriarInspect.cs  rapport d'import d'un .glb ; BriarPackages.cs : ajout de glTFast
+    Assets/LoL/briar.glb           copie locale du modèle (non versionné, Assets/LoL/Generated aussi)
+                      (versionnés : Assets/Editor, Packages, ProjectSettings ; tout le reste est généré)
 tools/                build.ps1, deploy.ps1, log.ps1, build-assets.ps1, common.ps1 (+ raccourcis .cmd)
 docs/HERO_MOD_GUIDE.md  guide technique complet (À LIRE avant de toucher au héros)
 docs/official/        clone de LizardSmoothie/ShapeOfDreamsModDocs (non versionné)
 docs/community/       clone de 0x42697262/ShapeOfDreams-Mods ; manuel dans modding/01-11 (non versionné)
 decompiled/<Assembly>/  ilspycmd des DLL du jeu (non versionné)
 references/<Mod>/     mods de champions décompilés (src/), NOTES.md, ASSETS_INVENTORY.txt (non versionné)
-assets-source/        (futur) fichiers extraits de LoL : jamais versionnés
+assets-source/        fichiers LoL locaux (briar.glb ; futurs PNG d'effets dans vfx/<sort>/) : jamais versionnés
 ```
 Régénérer `decompiled/` après une mise à jour du jeu :
 ```powershell
@@ -77,11 +104,14 @@ ilspycmd -p -o decompiled\Dew.Core -r "<Jeu>\Shape of Dreams_Data\Managed" "<Jeu
 - Compétences : `decompiled/Dew.Core/AbilityTrigger.cs`, `TriggerConfig.cs`, `AbilityInstance.cs`, `ScalingValue.cs`
 - Exemple jeu : `decompiled/Dew.Contents/Hero_Lacerta.cs`, `Ai_R_QuickTrigger*.cs`
 - Exemple mod : `references/Yone/src/YoneTravelerRegistry.cs` (`CreateAndRegisterHero`)
+- Visuel / animations : `decompiled/Dew.Core/EntityModel.cs`, `EntityAnimation.cs` (`SetupModel`, `InitAnimator`, `ResolveAbilityClip`), `DewAnimationClip.cs`
+- Pièges vérifiés à relire avant tout nouveau héros ou nouveau sort : guide **§8.3**
 
 ## Règles du projet
 - Ne jamais modifier les fichiers du jeu, sauf le contenu de `<Jeu>\Mods\` (et seulement nos propres dossiers ; ne jamais toucher `ModTemplate` ni les `*Prototype_*.log` des autres mods).
 - Aucun upload sur le Workshop.
-- Ne jamais versionner ni redistribuer : fichiers ou DLL du jeu, code décompilé, assets d'autres mods, assets Riot (`assets-source/`).
+- Ne jamais versionner ni redistribuer : fichiers ou DLL du jeu, code décompilé, assets d'autres mods, assets Riot (`assets-source/`, `unity/BriarAssets/Assets/LoL/`, `*.glb`, `*.bundle`). Avant chaque commit touchant `unity/`, vérifier qu'aucun de ces fichiers n'est indexé. Avec le modèle LoL, le mod n'est pas publiable sur le Workshop.
+- Mettre à jour la feuille de route du guide (§6) et ce fichier (« Reprise ») à chaque étape validée en jeu.
 - Si la doc contredit le code, faire confiance au code et le noter dans le guide.
 - Ne pas gérer les identifiants de l'utilisateur (gh, Steam…).
 - Commits petits et clairs ; vérifier `git status` avant de pousser.
