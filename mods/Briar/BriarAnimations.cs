@@ -14,7 +14,8 @@ namespace BriarMod
     internal static class BriarAnimations
     {
         private static readonly Dictionary<DewAnimationClip, DewAnimationClip> _converted = new Dictionary<DewAnimationClip, DewAnimationClip>();
-        private static readonly string[] AttackClips = { "Attack1_A", "Attack2_A", "Attack3_A" };
+        // LoL attack = A (strike) + B (recovery), joined at build time (BriarBuild.Concat).
+        private static readonly string[] AttackClips = { "Attack1_AB", "Attack2_AB", "Attack3_AB" };
 
         public static bool IsBriarAnimator(EntityAnimation anim) =>
             anim != null && anim.animator != null && anim.animator.gameObject.name == BriarModel.BriarAsset;
@@ -55,13 +56,14 @@ namespace BriarMod
         {
             string n = source.ToLowerInvariant();
             string name;
-            if (n.Contains("crit")) name = "Crit_A";
+            // Vesper's crit = "...CritSwingStart" (windup, 0.5s) then "...CritSwingEnd" (swing, 1.2s).
+            if (n.Contains("crit")) name = n.Contains("end") ? "Crit_B" : "Crit_A";
             else if (n.Contains("chomp") || n.Contains("briar_q")) name = "Spell1_mid";                  // Q Head Rush
             else if (n.Contains("atk") || n.Contains("attack") || n.Contains("mace")) name = AttackClips[entryIndex % AttackClips.Length];
             else if (n.Contains("dash") || n.Contains("dodge") || n.Contains("step") || n.Contains("flash") || n.Contains("sprint") || n.Contains("charge") || n.Contains("waltz")) name = "Run_Fast";
             else if (n.Contains("_r_") || n.Contains("ult")) name = "spell4_cast_in";
             else name = "Spell2";
-            return BriarModel.Clip(name) ?? BriarModel.Clip("Attack1_A");
+            return BriarModel.Clip(name) ?? BriarModel.Clip(name.Replace("_AB", "_A")) ?? BriarModel.Clip("Attack1_A");
         }
 
         public static void Clear()

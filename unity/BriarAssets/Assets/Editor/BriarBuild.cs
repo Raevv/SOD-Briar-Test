@@ -47,7 +47,7 @@ public static class BriarBuild
     private static readonly (string name, bool loop)[] BriarClips =
     {
         ("Idle1_Base", true), ("Run_Base", true), ("Run_Fast", true), ("Stunned", true), ("Death", false),
-        ("Attack1_A", false), ("Attack2_A", false), ("Attack3_A", false), ("Crit_A", false),
+        ("Attack1_A", false), ("Attack2_A", false), ("Attack3_A", false), ("Crit_A", false), ("Crit_B", false),
         ("Spell1_mid", false), ("spell1_short", false), ("Spell2", false), ("Spell3_blast", false), ("spell3_scream", false),
         ("spell4_cast_in", false), ("Spell4_Transform", false), ("KnockUp", false), ("Taunt", false), ("Laugh_Loop", true),
     };
@@ -76,6 +76,21 @@ public static class BriarBuild
             string path = $"{GeneratedDir}/Anim/{name}.anim";
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(copy, path);
+            AssetImporter.GetAtPath(path).assetBundleName = BundleName;
+            clipCount++;
+        }
+
+        // LoL plays an attack as "A" (strike, 0.33s) then "B" (recovery, 1.30s): join them into one clip,
+        // so the game's attack animation (1.2s for Vesper) runs at about LoL speed instead of stretching A alone.
+        foreach (string n in new[] { "Attack1", "Attack2", "Attack3" })
+        {
+            AnimationClip a = sub.OfType<AnimationClip>().FirstOrDefault(c => c.name == n + "_A");
+            AnimationClip b = sub.OfType<AnimationClip>().FirstOrDefault(c => c.name == n + "_B");
+            if (a == null || b == null) { Debug.LogWarning("[BriarBuild] cannot join " + n + "_A/_B"); continue; }
+            AnimationClip ab = Concat(a, b, n + "_AB");
+            string path = $"{GeneratedDir}/Anim/{ab.name}.anim";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(ab, path);
             AssetImporter.GetAtPath(path).assetBundleName = BundleName;
             clipCount++;
         }
@@ -244,6 +259,40 @@ public static class BriarBuild
         AssetDatabase.CreateAsset(avatar, path);
         AssetImporter.GetAtPath(path).assetBundleName = BundleName;
         return avatar;
+    }
+
+    // Plays clip a then clip b: every curve of b is shifted by a.length. A property animated in only one
+    // of the clips keeps its first/last value during the other one.
+    private static AnimationClip Concat(AnimationClip a, AnimationClip b, string name)
+    {
+        AnimationClip res = new AnimationClip { name = name, frameRate = a.frameRate };
+        float offset = a.length;
+        const float eps = 0.0001f;
+        var bindings = AnimationUtility.GetCurveBindings(a).Concat(AnimationUtility.GetCurveBindings(b)).Distinct();
+        foreach (EditorCurveBinding bd in bindings)
+        {
+            AnimationCurve ca = AnimationUtility.GetEditorCurve(a, bd);
+            AnimationCurve cb = AnimationUtility.GetEditorCurve(b, bd);
+            List<Keyframe> keys = new List<Keyframe>();
+            if (ca != null && ca.length > 0) keys.AddRange(ca.keys);
+            else if (cb != null && cb.length > 0) keys.Add(new Keyframe(0f, cb.keys[0].value));
+            if (cb != null && cb.length > 0)
+            {
+                foreach (Keyframe k in cb.keys)
+                {
+                    Keyframe s = k;
+                    s.time = k.time + offset + (k.time <= 0f ? eps : 0f);
+                    keys.Add(s);
+                }
+            }
+            else if (ca != null && ca.length > 0) keys.Add(new Keyframe(offset + b.length, ca.keys[ca.length - 1].value));
+            AnimationUtility.SetEditorCurve(res, bd, new AnimationCurve(keys.ToArray()));
+        }
+        AnimationClipSettings s2 = AnimationUtility.GetAnimationClipSettings(res);
+        s2.loopTime = false;
+        AnimationUtility.SetAnimationClipSettings(res, s2);
+        Debug.Log($"[BriarBuild] {name} = {a.name} ({a.length:0.00}s) + {b.name} ({b.length:0.00}s) = {res.length:0.00}s");
+        return res;
     }
 
     // "LeftUpperArm" -> "Left UpperArm" style names used by HumanTrait.BoneName.
