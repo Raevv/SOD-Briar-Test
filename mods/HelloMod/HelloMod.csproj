@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared settings and game references come from mods/Directory.Build.props -->
+  <PropertyGroup>
+    <AssemblyName>HelloMod</AssemblyName>
+    <RootNamespace>HelloMod</RootNamespace>
+    <AssemblyTitle>HelloMod</AssemblyTitle>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+</Project>

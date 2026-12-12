@@ -1,0 +1,9 @@
+{
+  "id": "local.sodmodding.hellomod",
+  "name": "HelloMod",
+  "author": "SoD-Modding",
+  "modVer": "1.0.0",
+  "assemblies": [
+    "HelloMod.dll"
+  ]
+}

@@ -1,0 +1,63 @@
+<Project>
+  <!--
+    Shared settings for every mod under mods/.
+    GameDir points at the Shape of Dreams install. Override it without editing this file:
+      dotnet build -p:GameDir="D:\SteamLibrary\steamapps\common\Shape of Dreams"
+    or set the environment variable SOD_GAME_DIR.
+    Game DLLs are referenced in place (Private=False): they are never copied into the project or the output.
+  -->
+  <PropertyGroup>
+    <GameDir Condition="'$(GameDir)' == '' and '$(SOD_GAME_DIR)' != ''">$(SOD_GAME_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Games\Steam\steamapps\common\Shape of Dreams</GameDir>
+    <GameManagedDir>$(GameDir)\Shape of Dreams_Data\Managed</GameManagedDir>
+
+    <!-- Same settings as the official template (Mods/ModTemplate/TestMod.csproj) -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoStdLib>true</NoStdLib>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(GameManagedDir)\Dew.Core.dll')"
+           Text="Dew.Core.dll introuvable dans '$(GameManagedDir)'. Passe -p:GameDir=... ou definis SOD_GAME_DIR." />
+  </Target>
+
+  <!-- Core references used by most mods. A mod can add more in its own .csproj
+       (copy the pattern; the full list is in <GameDir>\Mods\ModTemplate\TestMod.csproj). -->
+  <ItemGroup>
+    <Reference Include="mscorlib"><HintPath>$(GameManagedDir)\mscorlib.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="netstandard"><HintPath>$(GameManagedDir)\netstandard.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="System"><HintPath>$(GameManagedDir)\System.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="System.Core"><HintPath>$(GameManagedDir)\System.Core.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(GameManagedDir)\0Harmony.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Dew.Core"><HintPath>$(GameManagedDir)\Dew.Core.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Dew.Contents"><HintPath>$(GameManagedDir)\Dew.Contents.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Dew.External"><HintPath>$(GameManagedDir)\Dew.External.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Dew.UI"><HintPath>$(GameManagedDir)\Dew.UI.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Mirror"><HintPath>$(GameManagedDir)\Mirror.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UniTask"><HintPath>$(GameManagedDir)\UniTask.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(GameManagedDir)\Newtonsoft.Json.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Unity.Addressables"><HintPath>$(GameManagedDir)\Unity.Addressables.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Unity.ResourceManager"><HintPath>$(GameManagedDir)\Unity.ResourceManager.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>$(GameManagedDir)\Unity.TextMeshPro.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Unity.Mathematics"><HintPath>$(GameManagedDir)\Unity.Mathematics.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.AnimationModule"><HintPath>$(GameManagedDir)\UnityEngine.AnimationModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.AssetBundleModule"><HintPath>$(GameManagedDir)\UnityEngine.AssetBundleModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(GameManagedDir)\UnityEngine.AudioModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(GameManagedDir)\UnityEngine.PhysicsModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(GameManagedDir)\UnityEngine.ParticleSystemModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(GameManagedDir)\UnityEngine.UI.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(GameManagedDir)\UnityEngine.IMGUIModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(GameManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(GameManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.UnityWebRequestModule"><HintPath>$(GameManagedDir)\UnityEngine.UnityWebRequestModule.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,3 @@
+[h1]HelloMod[/h1]
+Test mod: logs a message on load and unload, and adds the console command "hellomod".
+Changes nothing in gameplay.
