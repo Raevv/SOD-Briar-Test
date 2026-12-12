@@ -17,9 +17,10 @@ namespace BriarMod
         // LoL attack = A (strike) + B (recovery), joined at build time (BriarBuild.Concat).
         private static readonly string[] AttackClips = { "Attack1_AB", "Attack2_AB", "Attack3_AB" };
 
-        // Clips played at their own (LoL) length instead of the game animation's duration.
-        // Q: Chomp's animation lasts 0.5s, which would play Spell1_mid + Spell1_Exit (1.24s) at x2.5.
-        private static readonly HashSet<string> NaturalDuration = new HashSet<string> { "Spell1_MidExit" };
+        // Clips played over a fixed duration (seconds) instead of the game animation's duration.
+        // Q: Chomp's animation lasts 0.5s (Spell1_mid + Spell1_Exit = 1.23s would play at x2.5);
+        //    0.75s chosen in game (x1.64 compared to LoL).
+        private static readonly Dictionary<string, float> FixedDuration = new Dictionary<string, float> { { "Spell1_MidExit", 0.75f } };
 
         public static bool IsBriarAnimator(EntityAnimation anim) =>
             anim != null && anim.animator != null && anim.animator.gameObject.name == BriarModel.BriarAsset;
@@ -46,8 +47,8 @@ namespace BriarMod
                 {
                     rawClip = clip != null ? clip : e?.rawClip,
                     trimRange = clip != null ? new Vector2(0f, clip.length) : (e?.trimRange ?? Vector2.zero),
-                    // Most clips keep the game's timing (synced with the cast); some keep their LoL length.
-                    duration = clip != null && NaturalDuration.Contains(clip.name) ? clip.length : (e?.duration ?? 1f),
+                    // Most clips keep the game's timing (synced with the cast); some have their own duration.
+                    duration = clip != null && FixedDuration.TryGetValue(clip.name, out float d) ? d : (e?.duration ?? 1f),
                     timeCurve = e != null ? e.timeCurve : default
                 };
             }
