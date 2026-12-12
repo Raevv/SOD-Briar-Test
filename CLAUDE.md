@@ -13,7 +13,7 @@ Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D
 | Logs | `%USERPROFILE%\AppData\LocalLow\Lizard Smoothie\Shape of Dreams\Player.log` (+ `Player-prev.log`) |
 | Configs de mods | `%USERPROFILE%\AppData\LocalLow\Lizard Smoothie\Shape of Dreams\QuickSave\Mods\<modId>\` |
 | Workshop | `C:\Games\Steam\steamapps\workshop\content\2444750\` |
-| Unity Hub (éditeurs) | `C:\Program Files\Unity\Hub\Editor\` (installé : 6000.6.9f1 ; **requis : 6000.0.77f1**, pas encore installé) |
+| Unity Hub (éditeurs) | `C:\Program Files\Unity\Hub\Editor\` (**6000.0.77f1 = version du jeu, installée** avec Windows Build Support (Mono) : `C:\Program Files\Unity\Hub\Editor\6000.0.77f1\Editor\Unity.exe` ; 6000.6.9f1 aussi présente, ne pas l'utiliser pour les bundles) |
 
 ## Versions
 - Jeu : **r.1.4.2.1_s** (`<Jeu>\version.txt`, build Steam 26040602)

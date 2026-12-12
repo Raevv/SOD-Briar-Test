@@ -242,7 +242,7 @@ Les valeurs LoL ne se transposent pas telles quelles : SoD a ses propres échell
 
 ## 6. Feuille de route pour le mod Briar (petites étapes testables)
 
-Unity : **6000.0.77f1** à installer via Unity Hub (seule la 6000.6.9f1 est installée). Inutile avant l'étape 4.
+Unity : **6000.0.77f1** installé le 2026-12-12 (Windows Build Support Mono). Nécessaire à partir de l'étape 4.
 
 | # | Étape | Test de réussite |
 |---|---|---|
