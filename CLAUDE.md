@@ -1,0 +1,81 @@
+# CLAUDE.md : projet de mod Shape of Dreams (Briar)
+
+But : ajouter **Briar** (League of Legends) comme Traveler jouable dans *Shape of Dreams* (Unity, Lizard Smoothie, Steam App ID 2444750).
+Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D (Maya, Substance). Expliquer brièvement, avancer par petites étapes testables, répondre en français.
+
+## Chemins
+| Quoi | Chemin |
+|---|---|
+| Jeu | `C:\Games\Steam\steamapps\common\Shape of Dreams` |
+| DLL du jeu | `<Jeu>\Shape of Dreams_Data\Managed` (Dew.Core, Dew.Contents, Dew.UI, Dew.External, Assembly-CSharp, Mirror, 0Harmony…) |
+| Mods locaux (déploiement) | `<Jeu>\Mods\<NomDuMod>` (template officiel : `<Jeu>\Mods\ModTemplate`) |
+| Données brutes du jeu | `<Jeu>\RawData` (localisation `en-US/…`, paramètres JSON Overrides `!ModResources/overrides`) |
+| Logs | `%USERPROFILE%\AppData\LocalLow\Lizard Smoothie\Shape of Dreams\Player.log` (+ `Player-prev.log`) |
+| Configs de mods | `%USERPROFILE%\AppData\LocalLow\Lizard Smoothie\Shape of Dreams\QuickSave\Mods\<modId>\` |
+| Workshop | `C:\Games\Steam\steamapps\workshop\content\2444750\` |
+| Unity Hub (éditeurs) | `C:\Program Files\Unity\Hub\Editor\` (installé : 6000.6.9f1 ; **requis : 6000.0.77f1**, pas encore installé) |
+
+## Versions
+- Jeu : **r.1.4.2.1_s** (`<Jeu>\version.txt`, build Steam 26040602)
+- Unity du jeu : **6000.0.77f1** (`Player.log` : `Initialize engine version`), URP
+- Mods : `netstandard2.1`, C# 9 (`LangVersion`), Harmony 2.3.6 intégré, Mirror
+- SDK .NET : **10** (épinglé par `global.json`, rollForward latestFeature ; .NET 11 aussi installé)
+
+## Commandes
+```powershell
+.\tools\build.ps1                      # compile tous les mods de mods/ (Release)
+.\tools\build.ps1 -Mod HelloMod -Configuration Debug
+.\tools\deploy.ps1 -Mod HelloMod -Build  # compile puis copie DLL + about/ (+ assets/, overrides/) dans <Jeu>\Mods\HelloMod
+.\tools\log.ps1                        # fin du Player.log filtrée (erreurs, [DewMod], [NomDuMod])
+.\tools\log.ps1 -Follow                # suivi en direct ; -All sans filtre ; -Extra 'regex'
+```
+`GameDir` vient de `mods/Directory.Build.props` (surcharge : `-p:GameDir=...` ou variable d'env `SOD_GAME_DIR`). Les DLL du jeu sont référencées sur place (`Private=False`), jamais copiées.
+
+## Structure
+```
+mods/                 mes mods (un dossier = un mod : *.csproj, *.cs, about/metadata.json, about/description.txt, assets/)
+  Directory.Build.props  GameDir + réglages du template + références communes aux DLL du jeu
+  HelloMod/           mod de test (log au chargement/déchargement, commande console `hellomod`)
+tools/                build.ps1, deploy.ps1, log.ps1, common.ps1
+docs/HERO_MOD_GUIDE.md  guide technique complet (À LIRE avant de toucher au héros)
+docs/official/        clone de LizardSmoothie/ShapeOfDreamsModDocs (non versionné)
+docs/community/       clone de 0x42697262/ShapeOfDreams-Mods ; manuel dans modding/01-11 (non versionné)
+decompiled/<Assembly>/  ilspycmd des DLL du jeu (non versionné)
+references/<Mod>/     mods de champions décompilés (src/), NOTES.md, ASSETS_INVENTORY.txt (non versionné)
+assets-source/        (futur) fichiers extraits de LoL : jamais versionnés
+```
+Régénérer `decompiled/` après une mise à jour du jeu :
+```powershell
+ilspycmd -p -o decompiled\Dew.Core -r "<Jeu>\Shape of Dreams_Data\Managed" "<Jeu>\Shape of Dreams_Data\Managed\Dew.Core.dll"
+```
+(idem pour Dew.Contents, Dew.UI, Dew.External, Assembly-CSharp ; références : `references/<Mod>/src` depuis la DLL du Workshop).
+
+## Système de mods : résumé (vérifié dans `decompiled/Dew.Core/DewMod.cs`)
+- Un mod = un dossier avec `about/metadata.json` : seuls `id`, `name`, `author` (obligatoires), `modVer`, `assemblies` (jokers autorisés) sont lus. `supportedGameVer` est ignoré.
+- Les DLL sont chargées depuis des octets, renommées `Nom_<ticks>` à chaque (re)chargement : l'ancienne copie reste en mémoire. `Assembly.Location` est vide : utiliser `mod.path`.
+- Point d'entrée : sous-classes de `ModBehaviour` (conteneur inactif puis activé, donc `mod`/`instance` déjà valides dans `Awake`). Commandes console : `[ConsoleCommand("desc", "nom")]`.
+- Harmony : propriété `harmony`. **Toujours `harmony.UnpatchAll(harmony.Id)`** dans `OnDestroy` (sans argument, ça retire les patchs de tous les mods ; le template officiel a ce bug).
+- `instance.isAlteringGameplay = true` pour tout mod qui change le gameplay côté serveur (automatique si dossier `overrides/`).
+- Le chargeur n'offre **aucune API de contenu** : héros, compétences, prefabs s'ajoutent par réflexion + Harmony (voir le guide §3).
+- Mods activés : cross-play console désactivé ; lobby marqué « modded » si un mod ajoute des types `Actor`.
+
+## Host-only ou contenu partagé
+- **Host-only possible** : JSON Overrides, ou DLL qui ne modifie que la logique serveur, sans nouveau type réseau.
+- **Tous les joueurs, même version** : tout ce qui ajoute du contenu (héros, compétences, `AbilityInstance`, prefabs réseau, modèles, VFX, messages réseau). Le client résout les objets par assetId Mirror → GUID dans `DewResources.database`. Le jeu **ne vérifie pas** que les versions des mods concordent : à implémenter dans le mod Briar.
+- Gameplay = serveur (`[Server]`, `if (!isServer) return;`). Le code des mods n'est pas traité par le Mirror Weaver : pas de `[SyncVar]`/`[Command]`/`[ClientRpc]` maison ; utiliser des `NetworkMessage` avec `Writer<T>.write`/`Reader<T>.read` enregistrés à la main.
+
+## Fichiers clés (voir le guide §7 pour la liste complète)
+- Chargeur : `decompiled/Dew.Core/DewMod.cs`, `ModBehaviour.cs`
+- Héros : `decompiled/Dew.Core/Hero.cs`, `HeroSkill.cs`, `Dew.cs` (`InitAllTypeReferences`), `DewResources.cs`, `DewInternal/DewResourceDatabase.cs`
+- Compétences : `decompiled/Dew.Core/AbilityTrigger.cs`, `TriggerConfig.cs`, `AbilityInstance.cs`, `ScalingValue.cs`
+- Exemple jeu : `decompiled/Dew.Contents/Hero_Lacerta.cs`, `Ai_R_QuickTrigger*.cs`
+- Exemple mod : `references/Yone/src/YoneTravelerRegistry.cs` (`CreateAndRegisterHero`)
+
+## Règles du projet
+- Ne jamais modifier les fichiers du jeu, sauf le contenu de `<Jeu>\Mods\` (et seulement nos propres dossiers ; ne jamais toucher `ModTemplate` ni les `*Prototype_*.log` des autres mods).
+- Aucun upload sur le Workshop.
+- Ne jamais versionner ni redistribuer : fichiers ou DLL du jeu, code décompilé, assets d'autres mods, assets Riot (`assets-source/`).
+- Si la doc contredit le code, faire confiance au code et le noter dans le guide.
+- Ne pas gérer les identifiants de l'utilisateur (gh, Steam…).
+- Commits petits et clairs ; vérifier `git status` avant de pousser.
+- Préfixer les logs de chaque mod par `[NomDuMod]` pour que `tools/log.ps1` les trouve.
