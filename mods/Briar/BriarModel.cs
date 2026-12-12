@@ -47,6 +47,45 @@ namespace BriarMod
             ModelAvatar = null;
         }
 
+        // Our materials -> copies of the game's character material, keeping our color and base texture.
+        // Property names are shared with URP/Lit (_BaseColor, _BaseMap, _Smoothness...), checked with briar_model.
+        private static int ConvertMaterials(Renderer[] renderers, Material gameMat)
+        {
+            if (gameMat == null) return 0;
+            System.Collections.Generic.Dictionary<Material, Material> done = new System.Collections.Generic.Dictionary<Material, Material>();
+            foreach (Renderer r in renderers)
+            {
+                Material[] mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    Material src = mats[i];
+                    if (src == null) continue;
+                    if (!done.TryGetValue(src, out Material dst))
+                    {
+                        dst = new Material(gameMat) { name = src.name + " (Dew)" };
+                        // Drop Vesper's maps; keep only our look.
+                        foreach (string kw in new[] { "_METALLICSPECGLOSSMAP", "_NORMALMAP", "_OCCLUSIONMAP", "_EMISSION" }) dst.DisableKeyword(kw);
+                        foreach (string tex in new[] { "_MetallicGlossMap", "_BumpMap", "_OcclusionMap", "_EmissionMap", "_SpecGlossMap" })
+                            if (dst.HasProperty(tex)) dst.SetTexture(tex, null);
+                        Texture baseTex = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.mainTexture;
+                        Color color = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : src.color;
+                        dst.SetTexture("_BaseMap", baseTex);
+                        dst.SetTexture("_MainTex", baseTex);
+                        dst.SetColor("_BaseColor", color);
+                        dst.SetColor("_Color", color);
+                        dst.SetFloat("_Metallic", 0f);
+                        dst.SetFloat("_Smoothness", src.HasProperty("_Smoothness") ? src.GetFloat("_Smoothness") : 0.2f);
+                        dst.SetFloat("_OcclusionStrength", 1f);
+                        dst.SetColor("_EmissionColor", Color.black);
+                        done[src] = dst;
+                    }
+                    mats[i] = dst;
+                }
+                r.sharedMaterials = mats;
+            }
+            return done.Count;
+        }
+
         // Replaces the visible body of a (cloned, inactive) skin by our model.
         public static void ApplyToSkin(Skin skin)
         {
@@ -66,7 +105,15 @@ namespace BriarMod
             if (ourAnimator != null) Object.DestroyImmediate(ourAnimator);
             Renderer[] ourRenderers = ours.GetComponentsInChildren<Renderer>(true);
 
-            // 2. Remove Vesper's body and weapon meshes (keep particles/trails: they are VFX).
+            // 2. Materials: the game draws characters with its own shader "Dew/Dew Entity" (a URP-Lit-like shader
+            //    with the same property names + dissolve/burn/freeze effects). Our URP/Lit materials only got
+            //    their shadow drawn in game, not their color. So every material of ours becomes a copy of
+            //    Vesper's body material (game shader) with our color/texture.
+            Material gameMat = skin.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(r => !ourRenderers.Contains(r)).Select(r => r.sharedMaterial).FirstOrDefault(m => m != null);
+            int converted = ConvertMaterials(ourRenderers, gameMat);
+
+            // 3. Remove Vesper's body and weapon meshes (keep particles/trails: they are VFX).
             int removed = 0;
             foreach (Renderer r in skin.GetComponentsInChildren<Renderer>(true))
             {
@@ -79,10 +126,10 @@ namespace BriarMod
             }
             if (model != null) model.bodyRenderers = ourRenderers; // hit flash, dissolve on death...
 
-            // 3. Animation: copy the humanoid pose of Vesper's (now invisible) skeleton every frame.
+            // 4. Animation: copy the humanoid pose of Vesper's (now invisible) skeleton every frame.
             bool canRetarget = source != null && source.isHuman && ModelAvatar != null && ModelAvatar.isHuman;
             if (canRetarget) ours.AddComponent<BriarPoseMirror>();
-            BriarLog.Info($"Model applied to {skin.name}: {ourRenderers.Length} renderers, {removed} Vesper renderers removed, " +
+            BriarLog.Info($"Model applied to {skin.name}: {ourRenderers.Length} renderers, {converted} materials -> {(gameMat ? gameMat.shader.name : "NO game material found")}, {removed} Vesper renderers removed, " +
                           $"retarget={(canRetarget ? "humanoid" : "NO (source isHuman=" + (source != null && source.isHuman) + ")")}");
         }
     }
