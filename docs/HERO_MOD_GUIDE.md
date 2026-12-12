@@ -68,6 +68,7 @@ Autres composants du prefab (vus dans le clonage de Yone, `references/Yone/src/Y
 - ⚠️ Il faut donc que le profil contienne des entrées pour le nouveau héros : le jeu les crée dans `DewProfile.Validate()` (`Dew.Core/DewProfile.cs` l.714 parcourt `Dew.allHeroes`). Les 3 mods patchent `DewProfile.Validate` et `DewProfileStats.Validate`. Il faut aussi un **Skin par défaut** (`Skin.cs`, `category = "Hero_X"`).
 - Le jeu nettoie le profil des héros inconnus (l.780 : supprime les clés absentes de `allHeroes`) : si le mod est désactivé, les données du héros dans la sauvegarde peuvent être purgées (⚠️ à tester).
 
+- ✅ **Piège vérifié (récompense au lancement)** : si on quitte le jeu pendant une partie, la partie est récompensée au lancement suivant, sur l'écran titre (`DewSave.profileMain.lastUnrewardedGameResult` -> `UI_PlayRewardAnnouncer.CheckReward`). Les mods se chargent alors que l'écran titre est déjà affiché : pour une partie avec un héros moddé, l'écran de maîtrise plante (`UI_HeroIcon.Setup`, héros encore inconnu) et reste bloqué avec son contenu par défaut (nom coréen, niveau 14, icône de Mist). Correctif : `mods/Briar/BriarRewardFix.cs` rejoue la maîtrise une fois Briar enregistrée.
 ### 1.5 Compétences ✅
 `Dew.Core/HeroSkill.cs` :
 - Emplacements `HeroSkillLocation` : `Q, W, E, R, Identity, Movement`.

@@ -113,6 +113,7 @@ namespace BriarMod
             EnsureProfileEntries();
 
             IsRegistered = true;
+            BriarRewardFix.RetryStuckMasteryReward();
             BriarLog.Info($"Hero_Briar registered (clone of {SourceHeroName}, {_entries.Count} resources, attack {AttackTriggerPrefab.name}). Heroes known: {Dew.allHeroes.Count}");
         }
 
