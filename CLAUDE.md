@@ -29,6 +29,8 @@ Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D
 .\tools\log.ps1                        # fin du Player.log filtrée (erreurs, [DewMod], [NomDuMod])
 .\tools\log.ps1 -Follow                # suivi en direct ; -All sans filtre ; -Extra 'regex'
 ```
+Si PowerShell refuse les scripts (« running scripts is disabled », réglage par défaut de Windows) : utiliser les raccourcis `tools\build.cmd`, `tools\deploy.cmd`, `tools\log.cmd` (mêmes arguments, autorisation pour cet appel seulement), ou `Set-ExecutionPolicy -Scope Process Bypass` dans la fenêtre.
+
 `GameDir` vient de `mods/Directory.Build.props` (surcharge : `-p:GameDir=...` ou variable d'env `SOD_GAME_DIR`). Les DLL du jeu sont référencées sur place (`Private=False`), jamais copiées.
 
 ## Structure
