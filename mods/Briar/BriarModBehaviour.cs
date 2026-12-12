@@ -13,11 +13,22 @@ namespace BriarMod
             BriarLog.Info($"Loading {mod.metadata.id} v{mod.metadata.modVer} from {mod.path}");
             harmony.PatchAll(typeof(BriarModBehaviour).Assembly);
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
+            BriarRegistry.ModPath = mod.path;
+            BriarRegistry.CoroutineHost = this;
             StartCoroutine(BriarRegistry.RegisterWhenReady());
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            try { BriarRegistry.Verify("scene " + scene.name); }
+            catch (System.Exception e) { BriarLog.Error("Self-check failed", e); }
         }
 
         private void OnDestroy()
         {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            if (BriarRegistry.CoroutineHost == this) BriarRegistry.CoroutineHost = null;
             BriarRegistry.Unregister();
             harmony.UnpatchAll(harmony.Id); // only our patches (see HelloMod)
             BriarLog.Info("Unloaded.");

@@ -357,3 +357,4 @@ Dans tous les cas : Identité = *Crimson Curse* (saignement + soin bonifié à v
 
 ### 9.3 Petits restes
 - Course latérale/arrière (même clip que la course avant pour l'instant) ; 3e variante d'attaque `Attack3_AB` inutilisée (l'attaque de Vesper n'a que 2 entrées) ; icônes du héros et des sorts ; textes FR/EN ; désactivation/réactivation du mod sans redémarrer ; co-op (étape 7).
+- **Bug connu (2026-12-12, cause non trouvée)** : après une partie avec un autre héros (Nasus) puis retour au lobby, l'entrée Briar de la liste avait un héros `null` (`UI_Lobby_HeroList_Item.Start` NRE à `hero.asset`), donc croix rouge et clic impossible ; un redémarrage du jeu réglait le problème. Parade : `BriarRegistry.Verify` à chaque chargement de scène (journalise `Self-check (...): missing ...` et répare). **À la prochaine occurrence, lire cette ligne du log pour trouver la cause.**

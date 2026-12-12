@@ -368,6 +368,61 @@ namespace BriarMod
                 stats.heroes[HeroName] = new DewProfileStats.HeroData();
         }
 
+        // ---------------------------------------------------------------- self-check (each scene load)
+
+        // Seen once: after a run with another hero (Nasus) and back to the lobby, the Briar entry of the hero list
+        // got a null hero (UI_Lobby_HeroList_Item.Start NRE), i.e. our resource lookup failed. Cause not found yet:
+        // this check logs what went missing and repairs it (same idea as richie's mods "reasserting" their maps).
+        public static void Verify(string reason)
+        {
+            if (!IsRegistered) return;
+            DewResourceDatabase db = DewResources.database;
+            List<string> missing = new List<string>();
+            bool objectsGone = false;
+            foreach (Entry e in _entries)
+            {
+                if (e.obj == null || !ObjectsByGuid.TryGetValue(e.guid, out Object o) || o == null) { missing.Add(e.name + ":object"); objectsGone = true; continue; }
+                if (!db.nameToGuid.TryGetValue(e.name, out string g) || g != e.guid) { missing.Add(e.name + ":nameToGuid"); db.nameToGuid[e.name] = e.guid; }
+                if (!db.guidToType.ContainsKey(e.guid)) { missing.Add(e.name + ":guidToType"); db.guidToType[e.guid] = e.type; }
+                if (!db.guidToName.ContainsKey(e.guid)) { missing.Add(e.name + ":guidToName"); db.guidToName[e.guid] = e.name; }
+                if (!db.allGuids.Contains(e.guid)) { missing.Add(e.name + ":allGuids"); db.allGuids.Add(e.guid); }
+                if (e.type != typeof(Skin))
+                {
+                    if (!db.typeToGuid.TryGetValue(e.type, out string g2) || g2 != e.guid) { missing.Add(e.name + ":typeToGuid"); db.typeToGuid[e.type] = e.guid; }
+                    if (!db.typeNameToType.TryGetValue(e.type.Name, out Type t) || t != e.type) { missing.Add(e.name + ":typeNameToType"); db.typeNameToType[e.type.Name] = e.type; }
+                    if (!db.typeNameToGuid.ContainsKey(e.type.Name)) { missing.Add(e.name + ":typeNameToGuid"); db.typeNameToGuid[e.type.Name] = e.guid; }
+                }
+                if (e.assetId != 0 && (!db.netObjectAssetIdToGuid.TryGetValue(e.assetId, out string g3) || g3 != e.guid)) { missing.Add(e.name + ":assetId"); db.netObjectAssetIdToGuid[e.assetId] = e.guid; }
+            }
+            if (!Dew.allHeroes.Any(t => t == typeof(Hero_Briar))) { missing.Add("Dew._allHeroes"); AddToAllHeroes(); }
+            if (!TypeList("_allSkills").Contains(typeof(St_Briar_Q))) { missing.Add("Dew._allSkills"); AddToTypeList("_allSkills", typeof(St_Briar_Q)); }
+            DewProfile p = DewSave.profileMain;
+            if (p != null && (!p.heroes.TryGetValue(HeroName, out DewProfile.UnlockData u) || u == null || u.status == UnlockStatus.Locked
+                              || p.preferredGameSettings.Values.Any(s => s != null && (s.heroSelectedLoadoutIndex == null || !s.heroSelectedLoadoutIndex.ContainsKey(HeroName)))))
+            {
+                missing.Add("profile");
+                EnsureProfileEntries();
+            }
+
+            if (missing.Count == 0) return;
+            BriarLog.Warn($"Self-check ({reason}): missing {string.Join(", ", missing)}");
+            if (objectsGone)
+            {
+                BriarLog.Warn("Runtime objects were destroyed: full re-registration");
+                Unregister();
+                // The bundle was unloaded by Unregister: reload it from the same folder.
+                if (BriarModel.Load(ModPath)) CoroutineHost?.StartCoroutine(RegisterWhenReady());
+            }
+            else
+            {
+                ClearByTypeCache();
+                BriarLog.Info("Self-check: entries restored");
+            }
+        }
+
+        public static string ModPath;
+        public static MonoBehaviour CoroutineHost;
+
         // ---------------------------------------------------------------- unregistration
 
         public static void Unregister()
