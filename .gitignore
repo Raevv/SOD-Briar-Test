@@ -43,3 +43,10 @@ unity/BriarAssets/Assets/*.asset.meta
 *.csproj.user
 unity/BriarAssets/*.csproj
 unity/BriarAssets/*.sln
+
+# Riot / LoL assets imported into the Unity project: NEVER versioned (local use only)
+unity/BriarAssets/Assets/LoL/
+unity/BriarAssets/Assets/LoL.meta
+*.glb
+*.gltf
+*.fbx
