@@ -31,7 +31,15 @@ namespace BriarMod
             BriarLog.Info($"registered={BriarRegistry.IsRegistered}, inAllHeroes={inList}, " +
                           $"included={Dew.IsHeroIncludedInGame(BriarRegistry.HeroName)}, prefab={(byName != null ? byName.GetType().Name : "null")}, " +
                           $"skin={(DewResources.GetByName<Skin>(BriarRegistry.SkinName) != null)}, name='{DewLocalization.GetUIValue("Hero_Briar_Name")}', " +
-                          $"selected={(DewPlayer.local != null ? DewPlayer.local.selectedHeroType : "-")}");
+                          $"selected={(DewPlayer.local != null ? DewPlayer.local.selectedHeroType : "-")}, " +
+                          $"attackPreset={(BriarRegistry.HeroPrefab != null ? BriarRegistry.HeroPrefab.GetComponent<EntityAbility>().attackAbilityPreset.typeName : "-")}");
+            Hero live = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (live != null)
+            {
+                AbilityTrigger atk = live.Ability.attackAbility;
+                BriarLog.Info($"in game: hero={live.GetType().Name}, attack={(atk != null ? atk.GetType().Name : "null")}, " +
+                              $"configs={(atk != null ? string.Join(",", System.Array.ConvertAll(atk.configs, c => c.spawnedInstanceRef.typeName)) : "-")}");
+            }
         }
     }
 }

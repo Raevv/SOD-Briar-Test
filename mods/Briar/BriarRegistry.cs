@@ -10,13 +10,14 @@ using Object = UnityEngine.Object;
 
 namespace BriarMod
 {
-    // Creates Hero_Briar at runtime and registers it with the game. See docs/HERO_MOD_GUIDE.md §1-§3.
+    // Creates Briar's game objects at runtime and registers them with the game. See docs/HERO_MOD_GUIDE.md §1-§3.
     //
     // The game has no API to add a hero. It finds heroes by reflection once, before mods load
     // (Dew.InitAllTypeReferences) and loads prefabs from Addressables through DewResources.database.
     // So we:
-    //   1. clone the stock Hero_Vesper prefab (+ its default skin) under an inactive, hidden root;
-    //   2. swap the Hero_Vesper component for Hero_Briar, give it its own Mirror assetId;
+    //   1. clone stock prefabs (Vesper's hero, skin, basic attack) under an inactive, hidden root;
+    //   2. swap the stock component for ours (Hero_Vesper -> Hero_Briar, Ai_Atk_VesperMace -> Ai_Briar_Attack...),
+    //      give each networked prefab its own Mirror assetId;
     //   3. write our entries into DewResources.database (BriarPatches serves the objects instead of Addressables);
     //   4. add Hero_Briar to Dew._allHeroes and create its profile entries;
     //   5. undo everything in Unregister() (mod unload / live reload).
@@ -26,11 +27,17 @@ namespace BriarMod
         public const string SkinName = "Skin_Briar_Default";          // = Skin.GetDefaultSkin("Hero_Briar")
         public const string SourceHeroName = "Hero_Vesper";
         public const string SourceSkinName = "Skin_Vesper_Default";
+        public const string SourceAttackTrigger = "At_Atk_VesperMace";
+        public const string SourceAttack = "Ai_Atk_VesperMace";
+        public const string SourceAttackCrit = "Ai_Atk_VesperMace_Crit";
 
-        // Our own GUIDs (never real Addressables keys) and Mirror assetId range 0x42524900+ ("BRI").
-        public const string HeroGuid = "local.sodmodding.briar.hero.v1";
-        public const string SkinGuid = "local.sodmodding.briar.skin.default.v1";
+        // Our own GUIDs (never real Addressables keys) and Mirror assetIds 0x42524900+ ("BRI").
+        // Every player must use the same values: never renumber without bumping the mod version.
+        private const string GuidPrefix = "local.sodmodding.briar.";
         public const uint HeroAssetId = 0x42524901;
+        public const uint AttackTriggerAssetId = 0x42524902;
+        public const uint AttackAssetId = 0x42524903;
+        public const uint AttackCritAssetId = 0x42524904;
 
         public static readonly Color MainColor = new Color(0.78f, 0.06f, 0.16f); // blood red
 
@@ -39,8 +46,11 @@ namespace BriarMod
 
         public static Hero_Briar HeroPrefab { get; private set; }
         public static Skin DefaultSkin { get; private set; }
+        public static At_Briar_Attack AttackTriggerPrefab { get; private set; }
         public static bool IsRegistered { get; private set; }
 
+        private struct Entry { public string guid, name; public Type type; public uint assetId; public Object obj; }
+        private static readonly List<Entry> _entries = new List<Entry>();
         private static GameObject _root;
 
         // ---------------------------------------------------------------- registration
@@ -68,25 +78,32 @@ namespace BriarMod
             if (IsRegistered) return;
             DewResourceDatabase db = DewResources.database;
 
-            if (db.netObjectAssetIdToGuid.TryGetValue(HeroAssetId, out string taken) && taken != HeroGuid)
-                throw new InvalidOperationException($"Mirror assetId {HeroAssetId} already used by {taken}");
+            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId })
+            {
+                if (db.netObjectAssetIdToGuid.TryGetValue(id, out string taken) && !taken.StartsWith(GuidPrefix))
+                    throw new InvalidOperationException($"Mirror assetId {id} already used by {taken}");
+            }
 
             _root = new GameObject("Briar_RuntimeResources");
             _root.hideFlags = HideFlags.HideAndDontSave;
             _root.SetActive(false); // children never Awake: they are prefabs, not live objects
             Object.DontDestroyOnLoad(_root);
 
+            // Order matters: an AssetRef can only point at an object that is already registered
+            // (AssetRef's setter calls DewResources.GetGuidOfAsset).
             DefaultSkin = CreateSkin();
-            HeroPrefab = CreateHero();
+            Register(GuidPrefix + "skin.default.v1", SkinName, typeof(Skin), DefaultSkin.gameObject, 0);
 
-            RegisterResource(db, HeroGuid, HeroName, typeof(Hero_Briar), HeroPrefab.gameObject, HeroAssetId);
-            RegisterResource(db, SkinGuid, SkinName, typeof(Skin), DefaultSkin.gameObject, 0);
+            AttackTriggerPrefab = CreateBasicAttack();
+
+            HeroPrefab = CreateHero();
+            Register(GuidPrefix + "hero.v1", HeroName, typeof(Hero_Briar), HeroPrefab.gameObject, HeroAssetId);
 
             AddToAllHeroes();
             EnsureProfileEntries();
 
             IsRegistered = true;
-            BriarLog.Info($"Hero_Briar registered (clone of {SourceHeroName}, assetId {HeroAssetId}, skin {SkinName}). Heroes known: {Dew.allHeroes.Count}");
+            BriarLog.Info($"Hero_Briar registered (clone of {SourceHeroName}, {_entries.Count} resources, attack {AttackTriggerPrefab.name}). Heroes known: {Dew.allHeroes.Count}");
         }
 
         private static Skin CreateSkin()
@@ -106,48 +123,97 @@ namespace BriarMod
             return skin;
         }
 
+        // Step 2: At_Briar_Attack + Ai_Briar_Attack(_Crit), cloned from Vesper's mace attack.
+        private static At_Briar_Attack CreateBasicAttack()
+        {
+            Ai_Briar_Attack hit = CloneAs<Ai_Briar_Attack>(DewResources.GetByShortTypeName<MeleeAttackInstance>(SourceAttack), typeof(MeleeAttackInstance), AttackAssetId);
+            Register(GuidPrefix + "attack.instance.v1", hit.name, typeof(Ai_Briar_Attack), hit.gameObject, AttackAssetId);
+
+            Ai_Briar_Attack_Crit crit = CloneAs<Ai_Briar_Attack_Crit>(DewResources.GetByShortTypeName<MeleeAttackInstance>(SourceAttackCrit), typeof(MeleeAttackInstance), AttackCritAssetId);
+            Register(GuidPrefix + "attack.crit.v1", crit.name, typeof(Ai_Briar_Attack_Crit), crit.gameObject, AttackCritAssetId);
+
+            // Placeholder tuning (Vesper's values are 1 / 0.5): Briar hits her main target a bit harder, splashes less.
+            hit.mainTargetDamage = crit.mainTargetDamage = 1.1f;
+            hit.subTargetDamage = crit.subTargetDamage = 0.4f;
+
+            At_Briar_Attack trigger = CloneAs<At_Briar_Attack>(DewResources.GetByShortTypeName<AttackTrigger>(SourceAttackTrigger), typeof(AttackTrigger), AttackTriggerAssetId);
+            // Point each config at our instances: config 0 = normal, config 1 = crit (AttackTrigger.UpdateConfigIndexForCrit).
+            for (int i = 0; i < trigger.configs.Length; i++)
+            {
+                TriggerConfig c = trigger.configs[i];
+                string was = c.spawnedInstanceRef.typeName;
+                bool isCrit = was == SourceAttackCrit || (was == null && i == 1);
+                c.spawnedInstanceRef = isCrit ? new AssetRef<AbilityInstance>(crit) : new AssetRef<AbilityInstance>(hit);
+                BriarLog.Info($"{trigger.name}.configs[{i}]: {was} -> {c.spawnedInstanceRef.typeName}");
+            }
+            Register(GuidPrefix + "attack.trigger.v1", trigger.name, typeof(At_Briar_Attack), trigger.gameObject, AttackTriggerAssetId);
+            return trigger;
+        }
+
         private static Hero_Briar CreateHero()
         {
-            Hero source = DewResources.GetByShortTypeName<Hero>(SourceHeroName);
-            if (source == null) throw new InvalidOperationException("Stock hero not found: " + SourceHeroName);
+            Hero_Briar hero = CloneAs<Hero_Briar>(DewResources.GetByShortTypeName<Hero>(SourceHeroName), typeof(Hero), HeroAssetId);
 
-            GameObject go = Object.Instantiate(source.gameObject, _root.transform, false);
-            go.name = HeroName;
-
-            // Swap Hero_Vesper -> Hero_Briar, keeping every serialized value of the Hero hierarchy.
-            Hero oldHero = go.GetComponent<Hero>();
-            Dictionary<FieldInfo, object> values = CaptureSerializedFields(oldHero, typeof(Hero));
-            Hero_Briar hero = go.AddComponent<Hero_Briar>();
-            foreach (KeyValuePair<FieldInfo, object> kv in values)
-            {
-                try { kv.Key.SetValue(hero, kv.Value); }
-                catch (Exception e) { BriarLog.Warn($"Field {kv.Key.DeclaringType.Name}.{kv.Key.Name} not copied: {e.Message}"); }
-            }
-            int replaced = ReplaceReferences(go, oldHero, hero);
-            Object.DestroyImmediate(oldHero);
-            hero.name = HeroName;
-
-            // Placeholder identity. Skills, stats, model and icon stay Vesper's for step 1.
+            // Placeholder identity. Skills, stats, model and icon stay Vesper's for now.
             hero.classType = Hero.HeroClassType.MeleeAttacker;
             hero.mainColor = MainColor;
 
-            // Mirror: our own assetId so clients can resolve the spawned object (SpawnManager handler).
-            NetworkIdentity identity = go.GetComponent<NetworkIdentity>();
-            if (identity == null) throw new InvalidOperationException("Cloned hero has no NetworkIdentity");
-            typeof(NetworkIdentity).GetField("_assetId", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(identity, HeroAssetId);
-            identity.sceneId = 0;
-            typeof(NetworkIdentity).GetMethod("InitializeNetworkBehaviours", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(identity, null);
-
-            BriarLog.Info($"Cloned {SourceHeroName}: {values.Count} fields copied, {replaced} references rebound, assetId={identity.assetId}");
+            // Step 2: our own basic attack.
+            EntityAbility ability = hero.GetComponent<EntityAbility>();
+            if (ability == null) throw new InvalidOperationException("Cloned hero has no EntityAbility");
+            ability.attackAbilityPreset = new AssetRef<AttackTrigger>(AttackTriggerPrefab);
             return hero;
         }
 
-        private static void RegisterResource(DewResourceDatabase db, string guid, string name, Type type, Object obj, uint assetId)
+        // Clones a stock prefab and replaces its main component by TNew (a subclass of baseType),
+        // keeping every serialized value declared from baseType upwards. Gives it our Mirror assetId.
+        private static TNew CloneAs<TNew>(Component source, Type baseType, uint assetId) where TNew : Component
         {
+            if (source == null) throw new InvalidOperationException($"Stock prefab for {typeof(TNew).Name} not found");
+            string sourceName = source.GetType().Name;
+
+            GameObject go = Object.Instantiate(source.gameObject, _root.transform, false);
+            go.name = typeof(TNew).Name;
+            Component old = go.GetComponent(source.GetType());
+
+            Dictionary<FieldInfo, object> values = CaptureSerializedFields(old, baseType);
+            TNew comp = go.AddComponent<TNew>();
+            foreach (KeyValuePair<FieldInfo, object> kv in values)
+            {
+                try { kv.Key.SetValue(comp, kv.Value); }
+                catch (Exception e) { BriarLog.Warn($"{typeof(TNew).Name}: field {kv.Key.DeclaringType.Name}.{kv.Key.Name} not copied: {e.Message}"); }
+            }
+            int rebound = ReplaceReferences(go, old, comp);
+            Object.DestroyImmediate(old);
+            comp.name = typeof(TNew).Name;
+
+            BriarLog.Info($"Cloned {sourceName} -> {typeof(TNew).Name}: {values.Count} fields copied, {rebound} references rebound");
+            if (assetId != 0)
+            {
+                NetworkIdentity identity = go.GetComponent<NetworkIdentity>();
+                if (identity == null)
+                {
+                    BriarLog.Warn($"{sourceName} has no NetworkIdentity: assetId {assetId} not applied");
+                    return comp;
+                }
+                typeof(NetworkIdentity).GetField("_assetId", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(identity, assetId);
+                identity.sceneId = 0;
+                typeof(NetworkIdentity).GetMethod("InitializeNetworkBehaviours", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(identity, null);
+            }
+
+            return comp;
+        }
+
+        private static void Register(string guid, string name, Type type, Object obj, uint assetId)
+        {
+            DewResourceDatabase db = DewResources.database;
             ObjectsByGuid[guid] = obj;
+            _entries.Add(new Entry { guid = guid, name = name, type = type, assetId = assetId, obj = obj });
+
             db.nameToGuid[name] = guid;
             db.guidToName[guid] = name;
             db.guidToType[guid] = type;
+            db.objectToGuidFallback[obj] = guid;
             if (!db.allGuids.Contains(guid)) db.allGuids.Add(guid);
             if (type != typeof(Skin)) // Skin is looked up by name only; never overwrite the stock Skin type entry
             {
@@ -235,21 +301,23 @@ namespace BriarMod
                 DewResourceDatabase db = DewResources.database;
                 if (db != null)
                 {
-                    foreach (string guid in new[] { HeroGuid, SkinGuid })
+                    foreach (Entry e in _entries)
                     {
-                        db.guidToName.Remove(guid);
-                        db.guidToType.Remove(guid);
-                        db.allGuids.Remove(guid);
-                        db.guidToNetAssetId.Remove(guid);
+                        db.guidToName.Remove(e.guid);
+                        db.guidToType.Remove(e.guid);
+                        db.allGuids.Remove(e.guid);
+                        db.guidToNetAssetId.Remove(e.guid);
+                        if (e.obj != null) db.objectToGuidFallback.Remove(e.obj);
+                        if (db.nameToGuid.TryGetValue(e.name, out string g1) && g1 == e.guid) db.nameToGuid.Remove(e.name);
+                        if (e.type != typeof(Skin))
+                        {
+                            if (db.typeNameToGuid.TryGetValue(e.type.Name, out string g2) && g2 == e.guid) db.typeNameToGuid.Remove(e.type.Name);
+                            if (db.typeNameToType.TryGetValue(e.type.Name, out Type t) && t == e.type) db.typeNameToType.Remove(e.type.Name);
+                            db.typeToGuid.Remove(e.type);
+                        }
+                        if (e.assetId != 0 && db.netObjectAssetIdToGuid.TryGetValue(e.assetId, out string g3) && g3 == e.guid)
+                            db.netObjectAssetIdToGuid.Remove(e.assetId);
                     }
-                    if (db.nameToGuid.TryGetValue(HeroName, out string g1) && g1 == HeroGuid) db.nameToGuid.Remove(HeroName);
-                    if (db.nameToGuid.TryGetValue(SkinName, out string g2) && g2 == SkinGuid) db.nameToGuid.Remove(SkinName);
-                    if (db.typeNameToGuid.TryGetValue(HeroName, out string g3) && g3 == HeroGuid) db.typeNameToGuid.Remove(HeroName);
-                    db.typeNameToType.Remove(HeroName);
-                    foreach (Type t in db.typeToGuid.Where(kv => kv.Value == HeroGuid).Select(kv => kv.Key).ToList())
-                        db.typeToGuid.Remove(t);
-                    if (db.netObjectAssetIdToGuid.TryGetValue(HeroAssetId, out string g4) && g4 == HeroGuid)
-                        db.netObjectAssetIdToGuid.Remove(HeroAssetId);
                 }
                 ClearByTypeCache();
                 try { AllHeroesField().RemoveAll(t => t.Name == HeroName); } catch { }
@@ -259,11 +327,13 @@ namespace BriarMod
                 BriarLog.Error("Unregister: database cleanup failed", e);
             }
 
+            _entries.Clear();
             ObjectsByGuid.Clear();
             if (_root != null) Object.Destroy(_root);
             _root = null;
             HeroPrefab = null;
             DefaultSkin = null;
+            AttackTriggerPrefab = null;
             if (IsRegistered) BriarLog.Info("Hero_Briar unregistered.");
             IsRegistered = false;
             // Profile entries are left alone: the game's own DewProfile.Validate drops unknown heroes.
@@ -274,10 +344,11 @@ namespace BriarMod
         {
             FieldInfo f = typeof(DewResources).GetField("_byTypeCache", BindingFlags.Static | BindingFlags.NonPublic);
             if (!(f?.GetValue(null) is IDictionary cache)) return;
+            HashSet<string> ourNames = new HashSet<string>(_entries.Select(e => e.name));
             List<object> stale = new List<object>();
             foreach (DictionaryEntry e in cache)
             {
-                if (e.Value is Object o && (o == null || ObjectsByGuid.ContainsValue(o) || o.name == HeroName)) stale.Add(e.Key);
+                if (e.Value is Object o && (o == null || ObjectsByGuid.ContainsValue(o) || ourNames.Contains(o.name))) stale.Add(e.Key);
             }
             foreach (object k in stale) cache.Remove(k);
         }
@@ -300,7 +371,7 @@ namespace BriarMod
             return result;
         }
 
-        // Other components of the clone that pointed at the old Hero component now point at the new one.
+        // Other components of the clone that pointed at the old component now point at the new one.
         private static int ReplaceReferences(GameObject root, Component oldC, Component newC)
         {
             int count = 0;
