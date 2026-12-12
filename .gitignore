@@ -1,0 +1,33 @@
+# Build output
+bin/
+obj/
+*.user
+.vs/
+
+# Never versioned: game code/files, decompiled code, other mods, cloned docs
+decompiled/
+references/
+docs/official/
+docs/community/
+*.dll
+*.pdb
+*.exe
+*.mdb
+
+# Future: files extracted from League of Legends (Riot assets) — never versioned
+assets-source/
+*.wad
+*.wad.client
+
+# Unity: big generated folders (if a Unity project is added later)
+[Ll]ibrary/
+[Tt]emp/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.unitypackage
+*.bundle
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+*.log
