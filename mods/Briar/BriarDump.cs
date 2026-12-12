@@ -58,7 +58,7 @@ namespace BriarMod
             StringBuilder sb = new StringBuilder("=== live models\n");
             Transform[] all = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             int n = 0;
-            foreach (Transform t in all.Where(x => x.name == BriarModel.ModelAsset))
+            foreach (Transform t in all.Where(x => System.Array.IndexOf(BriarModel.ModelNames, x.name) >= 0))
             {
                 n++;
                 Renderer[] rs = t.GetComponentsInChildren<Renderer>(true);
@@ -74,7 +74,7 @@ namespace BriarMod
                 Renderer sibling = t.parent != null ? t.parent.GetComponentsInChildren<Renderer>(true).FirstOrDefault(r => !rs.Contains(r)) : null;
                 if (sibling) sb.AppendLine($"   other renderer next to it: '{sibling.name}' layer={sibling.gameObject.layer} enabled={sibling.enabled} visible={sibling.isVisible}");
             }
-            if (n == 0) sb.AppendLine("no instance of " + BriarModel.ModelAsset + " in the scene");
+            if (n == 0) sb.AppendLine("no instance of our model in the scene");
 
             // The game's character shader: what our materials should probably use.
             Skin vesper = DewResources.GetByName<Skin>(BriarRegistry.SourceSkinName);

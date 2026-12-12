@@ -14,6 +14,7 @@
 
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -32,7 +33,87 @@ public static class BriarBuild
         EnsureFolders();
         EnsureUrp();
         BuildTestModel();
+        BuildBriarModel();
         BuildBundle();
+    }
+
+    // ------------------------------------------------------------------ Briar (local LoL asset, never versioned)
+
+    public const string BriarModelName = "Briar_Model";
+    private const string GlbPath = "Assets/LoL/briar.glb";       // copied from assets-source/ (git-ignored)
+    private const string GeneratedDir = "Assets/LoL/Generated";   // git-ignored too
+
+    // Clips put in the bundle, with their loop flag (glTFast marks every clip as looping).
+    private static readonly (string name, bool loop)[] BriarClips =
+    {
+        ("Idle1_Base", true), ("Run_Base", true), ("Run_Fast", true), ("Stunned", true), ("Death", false),
+        ("Attack1_A", false), ("Attack2_A", false), ("Attack3_A", false), ("Crit_A", false),
+        ("Spell1_mid", false), ("spell1_short", false), ("Spell2", false), ("Spell3_blast", false), ("spell3_scream", false),
+        ("spell4_cast_in", false), ("Spell4_Transform", false), ("KnockUp", false), ("Taunt", false), ("Laugh_Loop", true),
+    };
+
+    private static void BuildBriarModel()
+    {
+        GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(GlbPath);
+        if (glb == null) { Debug.Log("[BriarBuild] " + GlbPath + " not found: Briar model skipped (mannequin only)"); return; }
+        foreach (string f in new[] { "Assets/LoL", GeneratedDir, GeneratedDir + "/Anim", GeneratedDir + "/Materials" })
+        {
+            if (!AssetDatabase.IsValidFolder(f)) AssetDatabase.CreateFolder(Path.GetDirectoryName(f).Replace('\\', '/'), Path.GetFileName(f));
+        }
+
+        // Animation clips: standalone copies with the right loop flag.
+        Object[] sub = AssetDatabase.LoadAllAssetsAtPath(GlbPath);
+        int clipCount = 0;
+        foreach (var (name, loop) in BriarClips)
+        {
+            AnimationClip src = sub.OfType<AnimationClip>().FirstOrDefault(c => c.name == name);
+            if (src == null) { Debug.LogWarning("[BriarBuild] clip not found in glb: " + name); continue; }
+            AnimationClip copy = Object.Instantiate(src);
+            copy.name = name;
+            AnimationClipSettings s = AnimationUtility.GetAnimationClipSettings(copy);
+            s.loopTime = loop;
+            AnimationUtility.SetAnimationClipSettings(copy, s);
+            string path = $"{GeneratedDir}/Anim/{name}.anim";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(copy, path);
+            AssetImporter.GetAtPath(path).assetBundleName = BundleName;
+            clipCount++;
+        }
+
+        // Model: the glb hierarchy (skeleton + skinned mesh) with URP/Lit materials holding the glb textures.
+        // (The mod replaces them by the game's shader at load time, keeping _BaseMap.)
+        GameObject root = (GameObject)Object.Instantiate(glb);
+        root.name = BriarModelName;
+        foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
+        {
+            Material[] mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null) continue;
+                Texture tex = mats[i].mainTexture ?? mats[i].GetTexturePropertyNames().Select(p => mats[i].GetTexture(p)).FirstOrDefault(t => t != null);
+                string matPath = $"{GeneratedDir}/Materials/Briar_{mats[i].name}.mat";
+                Material m = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+                if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, matPath); }
+                m.SetTexture("_BaseMap", tex);
+                m.SetColor("_BaseColor", Color.white);
+                m.SetFloat("_Smoothness", 0.1f);
+                EditorUtility.SetDirty(m);
+                AssetImporter.GetAtPath(matPath).assetBundleName = BundleName;
+                mats[i] = m;
+            }
+            r.sharedMaterials = mats;
+            if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true; // LoL bounds can be tight
+        }
+        Animator animator = root.GetComponent<Animator>() ?? root.AddComponent<Animator>();
+        animator.applyRootMotion = false;
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        // No controller here: the mod gives it the game's "Base Controller" and Briar's clips via EntityModel.
+
+        string prefabPath = $"{GeneratedDir}/{BriarModelName}.prefab";
+        PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        Object.DestroyImmediate(root);
+        AssetImporter.GetAtPath(prefabPath).assetBundleName = BundleName;
+        Debug.Log($"[BriarBuild] {prefabPath} saved with {clipCount} clips");
     }
 
     // ------------------------------------------------------------------ URP
