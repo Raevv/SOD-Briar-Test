@@ -38,7 +38,9 @@ namespace BriarMod
             {
                 AbilityTrigger atk = live.Ability.attackAbility;
                 BriarLog.Info($"in game: hero={live.GetType().Name}, attack={(atk != null ? atk.GetType().Name : "null")}, " +
-                              $"configs={(atk != null ? string.Join(",", System.Array.ConvertAll(atk.configs, c => c.spawnedInstanceRef.typeName)) : "-")}");
+                              $"configs={(atk != null ? string.Join(",", System.Array.ConvertAll(atk.configs, c => c.spawnedInstanceRef.typeName)) : "-")}, " +
+                              $"Q={(live.Skill.Q != null ? live.Skill.Q.GetType().Name : "null")}, " +
+                              $"Qname='{(live.Skill.Q != null ? DewLocalization.GetSkillName(live.Skill.Q, 0) : "-")}'");
             }
         }
     }

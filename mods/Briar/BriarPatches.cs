@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DewInternal;
 using HarmonyLib;
 using UnityEngine;
 
@@ -40,6 +41,16 @@ namespace BriarMod
         }
     }
 
+    // HeroSkill.GetLoadoutSkills filters the loadout through this whitelist too.
+    [HarmonyPatch(typeof(Dew), nameof(Dew.IsSkillIncludedInGame))]
+    internal static class Patch_Dew_IsSkillIncludedInGame
+    {
+        private static void Postfix(string type, ref bool __result)
+        {
+            if (type != null && type.StartsWith("St_Briar") && BriarRegistry.IsRegistered) __result = true;
+        }
+    }
+
     [HarmonyPatch(typeof(Dew), nameof(Dew.IsSkinIncludedInGame))]
     internal static class Patch_Dew_IsSkinIncludedInGame
     {
@@ -61,6 +72,41 @@ namespace BriarMod
             { "Skin_Briar_Default_Name", "Briar" },
         };
 
+        // Skill texts live in DewLocalization.data.skills["<St_ name minus St_>"] (DewLocalization.GetSkillKey).
+        // We copy Chomp's entry (its description computes numbers from the "damage"/"healAmount" fields,
+        // which Ai_Briar_Q also has) and rename it. One entry per language, added on first access.
+        public const string QKey = "Briar_Q";
+        private const string QSourceKey = "R_Chomp";
+        private static readonly List<Dictionary<string, SkillData>> _injected = new List<Dictionary<string, SkillData>>();
+
+        public static void EnsureSkillTexts(PerLanguageLocalizationData d)
+        {
+            if (d?.skills == null || !BriarRegistry.IsRegistered || d.skills.ContainsKey(QKey)) return;
+            if (!d.skills.TryGetValue(QSourceKey, out SkillData src) || src == null) return;
+            SkillData q = new SkillData
+            {
+                memory = "Briar pounces on her prey. (Placeholder: Chomp's visuals.)",
+                configs = new List<SkillConfigData>()
+            };
+            foreach (SkillConfigData c in src.configs)
+            {
+                q.configs.Add(new SkillConfigData
+                {
+                    name = "Head Rush",
+                    description = c.description, // "... deals {damage} and restores {healAmount} Health."
+                    shortDescription = "Leap to a target enemy: damage, 1s stun, -20% armor for 4s, heal."
+                });
+            }
+            d.skills[QKey] = q;
+            _injected.Add(d.skills);
+        }
+
+        public static void RemoveSkillTexts()
+        {
+            foreach (Dictionary<string, SkillData> skills in _injected) skills?.Remove(QKey);
+            _injected.Clear();
+        }
+
         public static bool TryGet(string key, out string value)
         {
             value = null;
@@ -71,6 +117,13 @@ namespace BriarMod
             string fallback = key.Replace("Hero_Briar", "Hero_Vesper").Replace("Skin_Briar", "Skin_Vesper");
             return DewLocalization.data != null && DewLocalization.data.ui != null && DewLocalization.data.ui.TryGetValue(fallback, out value);
         }
+    }
+
+    // Every localization lookup goes through this getter: make sure our skill texts exist in the current language.
+    [HarmonyPatch(typeof(DewLocalization), nameof(DewLocalization.data), MethodType.Getter)]
+    internal static class Patch_DewLocalization_Data
+    {
+        private static void Postfix(PerLanguageLocalizationData __result) => BriarTexts.EnsureSkillTexts(__result);
     }
 
     [HarmonyPatch(typeof(DewLocalization), nameof(DewLocalization.GetUIValue), typeof(string))]
