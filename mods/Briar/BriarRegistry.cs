@@ -208,6 +208,16 @@ namespace BriarMod
             if (!p.receivedLevelUpRewards.ContainsKey(HeroName))
                 p.receivedLevelUpRewards[HeroName] = 0;
 
+            // Lobby settings (one set per save key, e.g. "default"): DewPlayer.CmdSetHeroType reads
+            // heroSelectedLoadoutIndex[hero]. Sets created later call PreferredGameSettings.Validate,
+            // which already includes Hero_Briar because it is in Dew.allHeroes.
+            foreach (PreferredGameSettings settings in p.preferredGameSettings.Values)
+            {
+                if (settings == null) continue;
+                if (settings.heroSelectedLoadoutIndex == null) settings.heroSelectedLoadoutIndex = new Dictionary<string, int>();
+                if (!settings.heroSelectedLoadoutIndex.ContainsKey(HeroName)) settings.heroSelectedLoadoutIndex[HeroName] = 0;
+            }
+
             p.UnlockSkin(SkinName, "local.sodmodding.briar");
             if (p.skins.TryGetValue(SkinName, out DewProfile.CosmeticsData cos)) cos.isNew = false;
 
