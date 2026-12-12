@@ -248,7 +248,7 @@ Unity : **6000.0.77f1** à installer via Unity Hub (seule la 6000.6.9f1 est inst
 |---|---|---|
 | 0 | ✅ Setup + HelloMod (fait) | `[HelloMod] Loaded…` dans le log, commande `hellomod` |
 | 1 | ✅ *Testé le 2026-12-12 : sélection dans le lobby + partie solo OK, 0 exception (reste à tester : désactiver/réactiver le mod).* **Héros placeholder** : `Hero_Briar` cloné depuis `Hero_Vesper` (mêlée) avec les compétences de Vesper ; enregistrement dans `DewResources.database` + `Dew._allHeroes` ; nom localisé `Hero_Briar_Name` ; profil (patch `DewProfile.Validate`) ; skin par défaut ; nettoyage complet dans `OnDestroy`. | Briar apparaît dans la liste du lobby, on lance une partie solo avec, et désactiver puis réactiver le mod ne casse rien. |
-| 2 | 🔧 *Code écrit (`mods/Briar/BriarAttack.cs`), à tester en jeu.* **Attaque de base** propre (`At_Briar_Attack` + `Ai_` cloné de `Ai_Atk_VesperMace`) | Coups et dégâts corrects dans le log |
+| 2 | ✅ *Testé le 2026-12-12 : coups normaux et critiques (`Ai_Briar_Attack[_Crit]`) sur props et monstres, déchargement propre, 0 exception.* **Attaque de base** propre (`At_Briar_Attack` + `Ai_` cloné de `Ai_Atk_VesperMace`) | Coups et dégâts corrects dans le log |
 | 3 | **Premier sort (Q)** avec visuel temporaire (VFX existant du jeu) : `St_Briar_Q` + `Ai_Briar_Q`, ciblage `Target`, dégâts `ScalingValue`, cooldown | Sort lancé, cooldown affiché, dégâts appliqués côté serveur |
 | 4 | **Valider le pipeline d'assets** : un cube ou mannequin animé en AssetBundle (Unity 6000.0.77f1) affiché comme modèle | Modèle visible dans le lobby et en jeu, animations idle et course |
 | 5 | **Autres sorts** : W, E (ou dash `Movement`), R, Identity (passif) | Chaque sort testé seul |
