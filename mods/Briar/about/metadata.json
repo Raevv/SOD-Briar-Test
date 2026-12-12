@@ -1,0 +1,9 @@
+{
+  "id": "local.sodmodding.briar",
+  "name": "Briar (WIP)",
+  "author": "SoD-Modding",
+  "modVer": "0.1.0",
+  "assemblies": [
+    "Briar.dll"
+  ]
+}

@@ -36,6 +36,7 @@ Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D
 mods/                 mes mods (un dossier = un mod : *.csproj, *.cs, about/metadata.json, about/description.txt, assets/)
   Directory.Build.props  GameDir + réglages du template + références communes aux DLL du jeu
   HelloMod/           mod de test (log au chargement/déchargement, commande console `hellomod`)
+  Briar/              le mod Briar (étape 1 : héros placeholder cloné de Vesper ; commande console `briar_status`)
 tools/                build.ps1, deploy.ps1, log.ps1, common.ps1
 docs/HERO_MOD_GUIDE.md  guide technique complet (À LIRE avant de toucher au héros)
 docs/official/        clone de LizardSmoothie/ShapeOfDreamsModDocs (non versionné)

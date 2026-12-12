@@ -47,6 +47,8 @@
     <Reference Include="Unity.ResourceManager"><HintPath>$(GameManagedDir)\Unity.ResourceManager.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Unity.TextMeshPro"><HintPath>$(GameManagedDir)\Unity.TextMeshPro.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Unity.Mathematics"><HintPath>$(GameManagedDir)\Unity.Mathematics.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Sirenix.Serialization"><HintPath>$(GameManagedDir)\Sirenix.Serialization.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Sirenix.OdinInspector.Attributes"><HintPath>$(GameManagedDir)\Sirenix.OdinInspector.Attributes.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.AnimationModule"><HintPath>$(GameManagedDir)\UnityEngine.AnimationModule.dll</HintPath><Private>False</Private></Reference>

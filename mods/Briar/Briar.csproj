@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared settings and game references come from mods/Directory.Build.props -->
+  <PropertyGroup>
+    <AssemblyName>Briar</AssemblyName>
+    <RootNamespace>BriarMod</RootNamespace>
+    <AssemblyTitle>Briar</AssemblyTitle>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,4 @@
+[h1]Briar (work in progress)[/h1]
+Unofficial fan project, not affiliated with Riot Games or Lizard Smoothie.
+Step 1: placeholder Traveler (Vesper's body and skills) to validate hero registration.
+Every player must have the same version of this mod.
