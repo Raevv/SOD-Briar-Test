@@ -52,6 +52,15 @@ public static class BriarBuild
         ("spell4_cast_in", false), ("Spell4_Transform", false), ("KnockUp", false), ("Taunt", false), ("Laugh_Loop", true),
     };
 
+    // Clips played one after the other in LoL, joined into one clip (BriarBuild.Concat). Name used by the mod.
+    private static readonly (string joined, string[] parts)[] JoinedClips =
+    {
+        ("Attack1_AB", new[] { "Attack1_A", "Attack1_B" }),
+        ("Attack2_AB", new[] { "Attack2_A", "Attack2_B" }),
+        ("Attack3_AB", new[] { "Attack3_A", "Attack3_B" }),
+        ("Spell1_MidExit", new[] { "Spell1_mid", "Spell1_Exit" }), // Q Head Rush: leap, then landing
+    };
+
     private static void BuildBriarModel()
     {
         GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(GlbPath);
@@ -80,14 +89,14 @@ public static class BriarBuild
             clipCount++;
         }
 
-        // LoL plays an attack as "A" (strike, 0.33s) then "B" (recovery, 1.30s): join them into one clip,
-        // so the game's attack animation (1.2s for Vesper) runs at about LoL speed instead of stretching A alone.
-        foreach (string n in new[] { "Attack1", "Attack2", "Attack3" })
+        // LoL chains several clips for one action (attack = A strike + B recovery, Q = mid leap + exit landing):
+        // join them into one clip, so the game plays the whole sequence at about LoL speed.
+        foreach (var (joined, parts) in JoinedClips)
         {
-            AnimationClip a = sub.OfType<AnimationClip>().FirstOrDefault(c => c.name == n + "_A");
-            AnimationClip b = sub.OfType<AnimationClip>().FirstOrDefault(c => c.name == n + "_B");
-            if (a == null || b == null) { Debug.LogWarning("[BriarBuild] cannot join " + n + "_A/_B"); continue; }
-            AnimationClip ab = Concat(a, b, n + "_AB");
+            AnimationClip a = sub.OfType<AnimationClip>().FirstOrDefault(c => c.name == parts[0]);
+            AnimationClip b = sub.OfType<AnimationClip>().FirstOrDefault(c => c.name == parts[1]);
+            if (a == null || b == null) { Debug.LogWarning($"[BriarBuild] cannot join {parts[0]} + {parts[1]}"); continue; }
+            AnimationClip ab = Concat(a, b, joined);
             string path = $"{GeneratedDir}/Anim/{ab.name}.anim";
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(ab, path);
