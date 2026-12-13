@@ -6,6 +6,18 @@ namespace BriarMod
     // Entry point, loaded by the game's mod loader (Dew.Core/DewMod.cs).
     public class BriarModBehaviour : ModBehaviour
     {
+        // Mod settings (Mods -> Briar -> gear): passive values. Loaded by the game before Awake,
+        // saved as QuickSave/Mods/<id>/BriarModBehaviour.passive.json. Keep the field name.
+        public BriarPassiveSettings passive = new BriarPassiveSettings();
+        public BriarQSettings headRush = new BriarQSettings(); // BriarModBehaviour.headRush.json
+
+        public override void OnConfigChanged()
+        {
+            base.OnConfigChanged();
+            BriarPassive.Apply(passive);
+            BriarQTuning.Apply(headRush);
+        }
+
         private void Awake()
         {
             // Adds a new networked hero: the lobby is marked "modded" and every player needs this mod.
@@ -13,6 +25,8 @@ namespace BriarMod
 
             BriarLog.Info($"Loading {mod.metadata.id} v{mod.metadata.modVer} from {mod.path}");
             harmony.PatchAll(typeof(BriarModBehaviour).Assembly);
+            BriarPassive.Apply(passive);
+            BriarQTuning.Apply(headRush);
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
             BriarVfx.Load(mod.path);   // assets/briar_vfx.bundle, built by tools/build-vfx.ps1
             BriarRegistry.ModPath = mod.path;
@@ -27,8 +41,16 @@ namespace BriarMod
             catch (System.Exception e) { BriarLog.Error("Self-check failed", e); }
         }
 
+        // Passive Crimson Curse (BriarPassive.cs): bleeds and hooks, server only.
+        private void Update()
+        {
+            try { BriarPassive.Tick(); }
+            catch (System.Exception e) { BriarLog.Error("Passive tick failed", e); }
+        }
+
         private void OnDestroy()
         {
+            BriarPassive.Clear();
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             if (BriarRegistry.CoroutineHost == this) BriarRegistry.CoroutineHost = null;
             BriarRegistry.Unregister();
@@ -76,6 +98,37 @@ namespace BriarMod
         private void FxShaderCommand()
         {
             BriarVfx.SetGameShader(!BriarVfx.UsingGameShader);
+        }
+
+        [ConsoleCommand("Briar: passive Crimson Curse live values + bleeding targets (stacks, time left)", "briar_passive")]
+        private void PassiveCommand()
+        {
+            BriarLog.Info("Passive state: " + BriarPassive.Describe());
+        }
+
+        [ConsoleCommand("Briar: sets your hero's HP to X % of max (host only), e.g. briar_hp 30", "briar_hp")]
+        private void HpCommand(float percent)
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null || !Mirror.NetworkServer.active) { BriarLog.Warn("briar_hp: needs a run, as host"); return; }
+            hero.Status.SetHealth(hero.maxHealth * Mathf.Clamp(percent, 1f, 100f) / 100f);
+            BriarLog.Info($"briar_hp: HP {hero.currentHealth:0}/{hero.maxHealth:0}, heal amp now +{BriarPassive.HealAmpFor(hero, BriarPassive.PassiveOf(hero)) * 100f:0.0}%");
+        }
+
+        [ConsoleCommand("Briar: spawns a Mon_RedGiant 4 m in front of you as a training target (host only)", "briar_dummy")]
+        private void DummyCommand() => DummyCommand("Mon_RedGiant");
+
+        [ConsoleCommand("Briar: spawns the given monster 4 m in front of you (host only), e.g. briar_dummy Mon_RedGiant", "briar_dummy")]
+        private void DummyCommand(string monster)
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null || !Mirror.NetworkServer.active) { BriarLog.Warn("briar_dummy: needs a run, as host"); return; }
+            Entity prefab = DewResources.GetByShortTypeName<Entity>(monster);
+            if (prefab == null) { BriarLog.Warn($"briar_dummy: no entity named {monster}"); return; }
+            Vector3 pos = hero.position + hero.transform.forward * 4f;
+            Entity e = Dew.SpawnEntity(prefab, pos, Quaternion.LookRotation(-hero.transform.forward),
+                NetworkedManagerBase<ActorManager>.instance.serverActor, DewPlayer.creep, hero.level);
+            BriarLog.Info($"briar_dummy: spawned {(e != null ? e.GetType().Name : "null")} HP {(e != null ? e.maxHealth : 0):0}");
         }
 
         [ConsoleCommand("Briar: registration status", "briar_status")]

@@ -11,6 +11,9 @@ L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi
 - **Vrai modèle de Briar** (`assets-source/briar.glb` → Unity/glTFast → `briar.bundle`) au shader du jeu, avec ses animations : idle, course, mort, attaques `Attack*_A+_B` fusionnées, Q `Spell1_mid+Spell1_Exit` sur 0,75 s.
 - Écran de maîtrise bloqué au lancement : corrigé (`BriarRewardFix`).
 - **VFX des auto-attaques** (2026-12-13) : traînée + impact de LoL, un FX par animation (`Attack1_AB`, `Attack2_AB`, critique), ×1,25, impact sur la cible ou devant Briar sans cible. Méthode : `docs/VFX_GUIDE.md`, fiches `docs/vfx/`.
+- **Passif Crimson Curse** (2026-12-13, testé en jeu) : Identité `St_Briar_P` (clone vidé de *Resolve*), logique serveur dans `mods/Briar/BriarPassive.cs` (saignement, soins, soin à la mort, bonus de soins selon PV manquants), puissance selon le **niveau du passif**. Valeurs : `BriarPassiveSettings` = menu Mods → Briar → engrenage (`QuickSave/Mods/<id>/BriarModBehaviour.passive.json`). Textes : `BriarTexts` (`BriarPatches.cs`), valeurs via champs statiques `St_Briar_P::…` injectés dans `DewLocalization.buildData`. Commandes : `briar_passive`, `briar_hp <pct>`, `briar_dummy [monstre]`.
+- **Q Head Rush réglable** (2026-12-13, pas encore testé en jeu) : valeurs LoL par niveau du sort dans `BriarQSettings` (`BriarQ.cs`, même menu, `headRush.json`), coût en PV, plus de soin de Chomp, texte propre. Icônes LoL (`hud/icons2d/*.dds` → `BuildIcons` dans `BriarBuild.cs` → `BriarModel.GetIcon`).
+- Reste pour le passif et le Q : équilibrage (attaque totale au lieu de l'attaque bonus), VFX, portée et vitesse du bond du Q en unités du jeu.
 
 **Prochaines étapes, à demander à l'utilisateur avant de coder** (guide §9) :
 1. **Décision W/E** (§9.1) : options 1/2/3, la 1 est recommandée (W *Blood Frenzy* sur Mouvement, E en souvenir commun). Ensuite : Identité *Crimson Curse* → R *Certain Death* → Mouvement → E.

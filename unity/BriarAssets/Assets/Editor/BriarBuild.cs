@@ -34,6 +34,7 @@ public static class BriarBuild
         EnsureUrp();
         BuildTestModel();
         BuildBriarModel();
+        BuildIcons();
         BuildBundle();
     }
 
@@ -352,6 +353,31 @@ public static class BriarBuild
         EditorUtility.SetDirty(m);
         AssetImporter.GetAtPath(path).assetBundleName = BundleName;
         return m;
+    }
+
+    // ------------------------------------------------------------------ spell icons (local LoL assets, never versioned)
+
+    // assets-source/.../hud/icons2d/*.dds -> Assets/LoL/Icons (git-ignored) -> textures in the bundle,
+    // named like the file (briarp, briarq...). The mod makes Sprites from them (BriarModel.GetIcon).
+    private static readonly string IconsSource = Path.GetFullPath(Path.Combine(Application.dataPath,
+        "../../../assets-source/briar/assets/characters/briar/hud/icons2d"));
+    private const string IconsDir = "Assets/LoL/Icons";
+
+    private static void BuildIcons()
+    {
+        if (!Directory.Exists(IconsSource)) { Debug.Log("[BriarBuild] no icons at " + IconsSource + ": skipped"); return; }
+        Directory.CreateDirectory(Path.Combine(Application.dataPath, "LoL/Icons"));
+        foreach (string src in Directory.GetFiles(IconsSource, "*.dds"))
+            File.Copy(src, Path.Combine(Application.dataPath, "LoL/Icons", Path.GetFileName(src)), true);
+        AssetDatabase.Refresh();
+        int n = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { IconsDir }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            AssetImporter.GetAtPath(path).assetBundleName = BundleName;
+            n++;
+        }
+        Debug.Log($"[BriarBuild] {n} icons added to the bundle from {IconsDir}");
     }
 
     // ------------------------------------------------------------------ bundle
