@@ -50,8 +50,25 @@ namespace BriarMod
             return true;
         }
 
+        // Spell icons: LoL's hud/icons2d/*.dds, put in the bundle as textures by BriarBuild (BuildIcons).
+        private static readonly Dictionary<string, Sprite> Icons = new Dictionary<string, Sprite>();
+
+        public static Sprite GetIcon(string name)
+        {
+            if (Icons.TryGetValue(name, out Sprite s) && s != null) return s;
+            if (_bundle == null) return null;
+            Texture2D tex = _bundle.LoadAsset<Texture2D>(name);
+            if (tex == null) { BriarLog.Warn($"Icon {name} not in the bundle (rebuild with tools/build-assets.ps1)"); return null; }
+            s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            s.name = "Briar_Icon_" + name;
+            Icons[name] = s;
+            return s;
+        }
+
         public static void Unload()
         {
+            foreach (Sprite s in Icons.Values) if (s != null) Object.Destroy(s);
+            Icons.Clear();
             if (_bundle != null) _bundle.Unload(true); // also destroys objects loaded from it
             _bundle = null;
             ModelAvatar = null;

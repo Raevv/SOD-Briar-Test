@@ -6,6 +6,16 @@ namespace BriarMod
     // Entry point, loaded by the game's mod loader (Dew.Core/DewMod.cs).
     public class BriarModBehaviour : ModBehaviour
     {
+        // Mod settings (Mods -> Briar -> gear): passive values. Loaded by the game before Awake,
+        // saved as QuickSave/Mods/<id>/BriarModBehaviour.passive.json. Keep the field name.
+        public BriarPassiveSettings passive = new BriarPassiveSettings();
+
+        public override void OnConfigChanged()
+        {
+            base.OnConfigChanged();
+            BriarPassive.Apply(passive);
+        }
+
         private void Awake()
         {
             // Adds a new networked hero: the lobby is marked "modded" and every player needs this mod.
@@ -13,6 +23,7 @@ namespace BriarMod
 
             BriarLog.Info($"Loading {mod.metadata.id} v{mod.metadata.modVer} from {mod.path}");
             harmony.PatchAll(typeof(BriarModBehaviour).Assembly);
+            BriarPassive.Apply(passive);
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
             BriarVfx.Load(mod.path);   // assets/briar_vfx.bundle, built by tools/build-vfx.ps1
             BriarRegistry.ModPath = mod.path;
@@ -98,7 +109,7 @@ namespace BriarMod
             Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
             if (hero == null || !Mirror.NetworkServer.active) { BriarLog.Warn("briar_hp: needs a run, as host"); return; }
             hero.Status.SetHealth(hero.maxHealth * Mathf.Clamp(percent, 1f, 100f) / 100f);
-            BriarLog.Info($"briar_hp: HP {hero.currentHealth:0}/{hero.maxHealth:0}, heal amp now +{BriarPassive.HealAmpFor(hero) * 100f:0.0}%");
+            BriarLog.Info($"briar_hp: HP {hero.currentHealth:0}/{hero.maxHealth:0}, heal amp now +{BriarPassive.HealAmpFor(hero, BriarPassive.PassiveOf(hero)) * 100f:0.0}%");
         }
 
         [ConsoleCommand("Briar: spawns a Mon_RedGiant 4 m in front of you as a training target (host only)", "briar_dummy")]

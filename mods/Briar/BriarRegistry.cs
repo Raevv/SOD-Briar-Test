@@ -33,6 +33,8 @@ namespace BriarMod
         public const string SourceQTrigger = "St_R_Chomp";   // common memory "Chomp": dash to target + bite
         public const string SourceQInstance = "Ai_R_Chomp";
         public const string QName = "St_Briar_Q";
+        public const string SourcePassive = "St_D_Resolve"; // Vesper's Identity, cloned then emptied
+        public const string PName = "St_Briar_P";          // Identity: Crimson Curse (logic in BriarPassive.cs)
 
         // Our own GUIDs (never real Addressables keys) and Mirror assetIds 0x42524900+ ("BRI").
         // Every player must use the same values: never renumber without bumping the mod version.
@@ -43,6 +45,7 @@ namespace BriarMod
         public const uint AttackCritAssetId = 0x42524904;
         public const uint QTriggerAssetId = 0x42524905;
         public const uint QInstanceAssetId = 0x42524906;
+        public const uint PassiveAssetId = 0x42524907;
 
         public static readonly Color MainColor = new Color(0.78f, 0.06f, 0.16f); // blood red
 
@@ -53,6 +56,7 @@ namespace BriarMod
         public static Skin DefaultSkin { get; private set; }
         public static At_Briar_Attack AttackTriggerPrefab { get; private set; }
         public static St_Briar_Q QPrefab { get; private set; }
+        public static St_Briar_P PassivePrefab { get; private set; }
         public static bool IsRegistered { get; private set; }
 
         private struct Entry { public string guid, name; public Type type; public uint assetId; public Object obj; }
@@ -84,7 +88,7 @@ namespace BriarMod
             if (IsRegistered) return;
             DewResourceDatabase db = DewResources.database;
 
-            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId })
+            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId, PassiveAssetId })
             {
                 if (db.netObjectAssetIdToGuid.TryGetValue(id, out string taken) && !taken.StartsWith(GuidPrefix))
                     throw new InvalidOperationException($"Mirror assetId {id} already used by {taken}");
@@ -102,6 +106,7 @@ namespace BriarMod
 
             AttackTriggerPrefab = CreateBasicAttack();
             QPrefab = CreateQ();
+            PassivePrefab = CreatePassive();
 
             HeroPrefab = CreateHero();
             Register(GuidPrefix + "hero.v1", HeroName, typeof(Hero_Briar), HeroPrefab.gameObject, HeroAssetId);
@@ -109,6 +114,9 @@ namespace BriarMod
             AddToAllHeroes();
             AddToTypeList("_allSkills", typeof(St_Briar_Q));
             AddToTypeList("_allHeroSkills", typeof(St_Briar_Q));
+            AddToTypeList("_allSkills", typeof(St_Briar_P));
+            AddToTypeList("_allHeroSkills", typeof(St_Briar_P));
+            if (!db.excludedFromPoolObjects.Contains(PName)) db.excludedFromPoolObjects.Add(PName);
             if (!db.excludedFromPoolObjects.Contains(QName)) db.excludedFromPoolObjects.Add(QName);
             EnsureProfileEntries();
 
@@ -185,9 +193,31 @@ namespace BriarMod
                 if (c.spawnedInstanceRef.typeName == SourceQInstance || c.spawnedInstanceRef.guid != null)
                     c.spawnedInstanceRef = new AssetRef<AbilityInstance>(ai);
             }
+            Sprite qIcon = BriarModel.GetIcon("briarq");
+            if (qIcon != null) foreach (TriggerConfig c in st.configs) c.triggerIcon = qIcon;
             TriggerConfig c0 = st.configs[0];
             BriarLog.Info($"St_Briar_Q: castMethod={c0.castMethod.type}, cooldown={c0.cooldownTime}s, spawns {c0.spawnedInstanceRef.typeName}");
             Register(GuidPrefix + "q.trigger.v1", st.name, typeof(St_Briar_Q), st.gameObject, QTriggerAssetId);
+            return st;
+        }
+
+        // Identity "Crimson Curse": St_Briar_P, a clone of Vesper's Resolve emptied of its effects
+        // (no status effect = no +HP, no 4th-attack crit). The passive itself runs in BriarPassive.cs.
+        private static St_Briar_P CreatePassive()
+        {
+            St_Briar_P st = CloneAs<St_Briar_P>(DewResources.GetByShortTypeName<SkillTrigger>(SourcePassive), typeof(SkillTrigger), PassiveAssetId);
+            st.rarity = Rarity.Character;
+            st.excludeFromPool = true;
+            st.statBonus = new StatBonus();
+            Sprite icon = BriarModel.GetIcon("briarp");
+            foreach (TriggerConfig c in st.configs)
+            {
+                c.appliedStatusEffectRef = null;
+                c.spawnedInstanceRef = default;
+                if (icon != null) c.triggerIcon = icon;
+            }
+            BriarLog.Info($"St_Briar_P: type={st.type}, configs={st.configs.Length}, icon={(icon != null ? icon.name : "Vesper's")}");
+            Register(GuidPrefix + "passive.trigger.v1", st.name, typeof(St_Briar_P), st.gameObject, PassiveAssetId);
             return st;
         }
 
@@ -207,6 +237,8 @@ namespace BriarMod
             // Step 3: our Q replaces Vesper's (R, Identity and dash stay Vesper's for now).
             HeroSkill skill = hero.GetComponent<HeroSkill>();
             skill.loadoutQ = new[] { new AssetRef<SkillTrigger>(QPrefab) };
+            // Identity: Crimson Curse replaces Vesper's Resolve / Mercy of El.
+            skill.loadoutTrait = new[] { new AssetRef<SkillTrigger>(PassivePrefab) };
             return hero;
         }
 
@@ -354,7 +386,7 @@ namespace BriarMod
             }
 
             // Hero skills: the lobby/loadout UI reads DewSave.profileMain.skills[<St_ type name>].
-            foreach (string skillName in new[] { QName })
+            foreach (string skillName in new[] { QName, PName })
             {
                 if (!p.skills.TryGetValue(skillName, out DewProfile.UnlockData s) || s == null)
                     p.skills[skillName] = s = new DewProfile.UnlockData();
@@ -400,6 +432,7 @@ namespace BriarMod
             }
             if (!Dew.allHeroes.Any(t => t == typeof(Hero_Briar))) { missing.Add("Dew._allHeroes"); AddToAllHeroes(); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_Q))) { missing.Add("Dew._allSkills"); AddToTypeList("_allSkills", typeof(St_Briar_Q)); }
+            if (!TypeList("_allSkills").Contains(typeof(St_Briar_P))) { missing.Add("Dew._allSkills(P)"); AddToTypeList("_allSkills", typeof(St_Briar_P)); }
             DewProfile p = DewSave.profileMain;
             if (p != null && (!p.heroes.TryGetValue(HeroName, out DewProfile.UnlockData u) || u == null || u.status == UnlockStatus.Locked
                               || p.preferredGameSettings.Values.Any(s => s != null && (s.heroSelectedLoadoutIndex == null || !s.heroSelectedLoadoutIndex.ContainsKey(HeroName)))))
@@ -456,9 +489,10 @@ namespace BriarMod
                 }
                 ClearByTypeCache();
                 try { AllHeroesField().RemoveAll(t => t.Name == HeroName); } catch { }
-                try { TypeList("_allSkills").RemoveAll(t => t.Name == QName); } catch { }
-                try { TypeList("_allHeroSkills").RemoveAll(t => t.Name == QName); } catch { }
+                try { TypeList("_allSkills").RemoveAll(t => t.Name == QName || t.Name == PName); } catch { }
+                try { TypeList("_allHeroSkills").RemoveAll(t => t.Name == QName || t.Name == PName); } catch { }
                 db?.excludedFromPoolObjects.Remove(QName);
+                db?.excludedFromPoolObjects.Remove(PName);
                 BriarTexts.RemoveSkillTexts();
             }
             catch (Exception e)
@@ -475,6 +509,7 @@ namespace BriarMod
             DefaultSkin = null;
             AttackTriggerPrefab = null;
             QPrefab = null;
+            PassivePrefab = null;
             if (IsRegistered) BriarLog.Info("Hero_Briar unregistered.");
             IsRegistered = false;
             // Profile entries are left alone: the game's own DewProfile.Validate drops unknown heroes.
