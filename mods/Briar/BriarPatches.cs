@@ -60,6 +60,16 @@ namespace BriarMod
         }
     }
 
+    // Briar's constellation stars (BriarLoadout): same whitelist idea as skills.
+    [HarmonyPatch(typeof(Dew), nameof(Dew.IsStarIncludedInGame))]
+    internal static class Patch_Dew_IsStarIncludedInGame
+    {
+        private static void Postfix(string type, ref bool __result)
+        {
+            if (type != null && type.StartsWith(BriarLoadout.StarPrefix, System.StringComparison.Ordinal) && BriarRegistry.IsRegistered) __result = true;
+        }
+    }
+
     [HarmonyPatch(typeof(Dew), nameof(Dew.IsSkinIncludedInGame))]
     internal static class Patch_Dew_IsSkinIncludedInGame
     {
@@ -92,6 +102,7 @@ namespace BriarMod
         public static void EnsureSkillTexts(PerLanguageLocalizationData d)
         {
             if (d?.skills == null || !BriarRegistry.IsRegistered) return;
+            BriarLoadout.EnsureTexts(d, _injectedLoadout); // Flash/Ghost + star texts
             if (!d.skills.ContainsKey(PKey))
             {
                 RegisterPassiveFields();
@@ -215,7 +226,11 @@ namespace BriarMod
         {
             foreach (Dictionary<string, SkillData> skills in _injected) { skills?.Remove(QKey); skills?.Remove(PKey); skills?.Remove(WKey); }
             _injected.Clear();
+            BriarLoadout.RemoveTexts(_injectedLoadout);
+            _injectedLoadout.Clear();
         }
+
+        private static readonly List<object> _injectedLoadout = new List<object>();
 
         // ------------------------------------------------------------ passive (Identity) text
         // Same structure as the game's skill texts (e.g. Vesper's Resolve): yellow keywords, and values that are

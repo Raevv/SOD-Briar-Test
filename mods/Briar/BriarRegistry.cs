@@ -92,7 +92,7 @@ namespace BriarMod
             if (IsRegistered) return;
             DewResourceDatabase db = DewResources.database;
 
-            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId, PassiveAssetId, WAssetId })
+            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId, PassiveAssetId, WAssetId }.Concat(BriarLoadout.AssetIds))
             {
                 if (db.netObjectAssetIdToGuid.TryGetValue(id, out string taken) && !taken.StartsWith(GuidPrefix))
                     throw new InvalidOperationException($"Mirror assetId {id} already used by {taken}");
@@ -112,6 +112,9 @@ namespace BriarMod
             QPrefab = CreateQ();
             PassivePrefab = CreatePassive();
             WPrefab = CreateW();
+            // Loadout (BriarLoadout.cs, generic code in mods/Shared): Flash/Ghost, then the constellation stars.
+            BriarLoadout.CreateSummoners(CloneAsType, Register);
+            BriarLoadout.CreateStars(CloneAsType, Register);
 
             HeroPrefab = CreateHero();
             Register(GuidPrefix + "hero.v1", HeroName, typeof(Hero_Briar), HeroPrefab.gameObject, HeroAssetId);
@@ -123,6 +126,12 @@ namespace BriarMod
             AddToTypeList("_allHeroSkills", typeof(St_Briar_P));
             if (!db.excludedFromPoolObjects.Contains(PName)) db.excludedFromPoolObjects.Add(PName);
             AddToTypeList("_allSkills", typeof(St_Briar_W));
+            foreach (Type t in new[] { typeof(St_Briar_Flash), typeof(St_Briar_Ghost) })
+            {
+                AddToTypeList("_allSkills", t);
+                AddToTypeList("_allHeroSkills", t);
+                if (!db.excludedFromPoolObjects.Contains(t.Name)) db.excludedFromPoolObjects.Add(t.Name);
+            }
             if (!db.excludedFromPoolObjects.Contains(QName)) db.excludedFromPoolObjects.Add(QName);
             EnsureProfileEntries();
 
@@ -283,26 +292,31 @@ namespace BriarMod
             skill.loadoutQ = new[] { new AssetRef<SkillTrigger>(QPrefab) };
             // Identity: Crimson Curse replaces Vesper's Resolve / Mercy of El.
             skill.loadoutTrait = new[] { new AssetRef<SkillTrigger>(PassivePrefab) };
+            // Movement ("dodge"): Flash or Ghost, picked in the lobby loadout like any skill choice.
+            skill.loadoutMovement = new[] { new AssetRef<SkillTrigger>(BriarLoadout.FlashPrefab), new AssetRef<SkillTrigger>(BriarLoadout.GhostPrefab) };
             return hero;
         }
 
         // Clones a stock prefab and replaces its main component by TNew (a subclass of baseType),
         // keeping every serialized value declared from baseType upwards. Gives it our Mirror assetId.
         private static TNew CloneAs<TNew>(Component source, Type baseType, uint assetId) where TNew : Component
+            => (TNew)CloneAsType(source, baseType, typeof(TNew), assetId);
+
+        private static Component CloneAsType(Component source, Type baseType, Type newType, uint assetId)
         {
-            if (source == null) throw new InvalidOperationException($"Stock prefab for {typeof(TNew).Name} not found");
+            if (source == null) throw new InvalidOperationException($"Stock prefab for {newType.Name} not found");
             string sourceName = source.GetType().Name;
 
             GameObject go = Object.Instantiate(source.gameObject, _root.transform, false);
-            go.name = typeof(TNew).Name;
+            go.name = newType.Name;
             Component old = go.GetComponent(source.GetType());
 
             Dictionary<FieldInfo, object> values = CaptureSerializedFields(old, baseType);
-            TNew comp = go.AddComponent<TNew>();
+            Component comp = go.AddComponent(newType);
             foreach (KeyValuePair<FieldInfo, object> kv in values)
             {
                 try { kv.Key.SetValue(comp, kv.Value); }
-                catch (Exception e) { BriarLog.Warn($"{typeof(TNew).Name}: field {kv.Key.DeclaringType.Name}.{kv.Key.Name} not copied: {e.Message}"); }
+                catch (Exception e) { BriarLog.Warn($"{newType.Name}: field {kv.Key.DeclaringType.Name}.{kv.Key.Name} not copied: {e.Message}"); }
             }
             // Fields declared below baseType in the stock class (e.g. Ai_R_Chomp.damage) are copied
             // into TNew's fields of the same name and type, if it declares them.
@@ -312,17 +326,17 @@ namespace BriarMod
                 foreach (FieldInfo src in t.GetFields(BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public))
                 {
                     if (src.IsInitOnly || src.IsNotSerialized) continue;
-                    FieldInfo dst = typeof(TNew).GetField(src.Name, BindingFlags.Instance | BindingFlags.Public);
+                    FieldInfo dst = newType.GetField(src.Name, BindingFlags.Instance | BindingFlags.Public);
                     if (dst == null || dst.IsInitOnly || !dst.FieldType.IsAssignableFrom(src.FieldType)) continue;
                     try { dst.SetValue(comp, src.GetValue(old)); byName++; } catch { }
                 }
             }
-            if (byName > 0) BriarLog.Info($"{typeof(TNew).Name}: {byName} same-named fields copied from {sourceName}");
+            if (byName > 0) BriarLog.Info($"{newType.Name}: {byName} same-named fields copied from {sourceName}");
             int rebound = ReplaceReferences(go, old, comp);
             Object.DestroyImmediate(old);
-            comp.name = typeof(TNew).Name;
+            comp.name = newType.Name;
 
-            BriarLog.Info($"Cloned {sourceName} -> {typeof(TNew).Name}: {values.Count} fields copied, {rebound} references rebound");
+            BriarLog.Info($"Cloned {sourceName} -> {newType.Name}: {values.Count} fields copied, {rebound} references rebound");
             if (assetId != 0)
             {
                 NetworkIdentity identity = go.GetComponent<NetworkIdentity>();
@@ -430,7 +444,7 @@ namespace BriarMod
             }
 
             // Hero skills: the lobby/loadout UI reads DewSave.profileMain.skills[<St_ type name>].
-            foreach (string skillName in new[] { QName, PName, WName })
+            foreach (string skillName in new[] { QName, PName, WName, BriarLoadout.FlashName, BriarLoadout.GhostName })
             {
                 if (!p.skills.TryGetValue(skillName, out DewProfile.UnlockData s) || s == null)
                     p.skills[skillName] = s = new DewProfile.UnlockData();
@@ -478,6 +492,8 @@ namespace BriarMod
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_Q))) { missing.Add("Dew._allSkills"); AddToTypeList("_allSkills", typeof(St_Briar_Q)); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_P))) { missing.Add("Dew._allSkills(P)"); AddToTypeList("_allSkills", typeof(St_Briar_P)); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_W))) { missing.Add("Dew._allSkills(W)"); AddToTypeList("_allSkills", typeof(St_Briar_W)); }
+            if (!TypeList("_allSkills").Contains(typeof(St_Briar_Flash))) { missing.Add("Dew._allSkills(Flash)"); AddToTypeList("_allSkills", typeof(St_Briar_Flash)); AddToTypeList("_allSkills", typeof(St_Briar_Ghost)); }
+            if (BriarLoadout.StarTypesMissing()) { missing.Add("Dew._allStarTypes"); BriarLoadout.ReaddStarTypes(); }
             DewProfile p = DewSave.profileMain;
             if (p != null && (!p.heroes.TryGetValue(HeroName, out DewProfile.UnlockData u) || u == null || u.status == UnlockStatus.Locked
                               || p.preferredGameSettings.Values.Any(s => s != null && (s.heroSelectedLoadoutIndex == null || !s.heroSelectedLoadoutIndex.ContainsKey(HeroName)))))
@@ -534,8 +550,12 @@ namespace BriarMod
                 }
                 ClearByTypeCache();
                 try { AllHeroesField().RemoveAll(t => t.Name == HeroName); } catch { }
-                try { TypeList("_allSkills").RemoveAll(t => t.Name == QName || t.Name == PName || t.Name == WName); } catch { }
-                try { TypeList("_allHeroSkills").RemoveAll(t => t.Name == QName || t.Name == PName || t.Name == WName); } catch { }
+                Func<Type, bool> ours = t => t.Name == QName || t.Name == PName || t.Name == WName || t.Name == BriarLoadout.FlashName || t.Name == BriarLoadout.GhostName;
+                try { TypeList("_allSkills").RemoveAll(t => ours(t)); } catch { }
+                try { TypeList("_allHeroSkills").RemoveAll(t => ours(t)); } catch { }
+                db?.excludedFromPoolObjects.Remove(BriarLoadout.FlashName);
+                db?.excludedFromPoolObjects.Remove(BriarLoadout.GhostName);
+                BriarLoadout.Unregister();
                 db?.excludedFromPoolObjects.Remove(QName);
                 db?.excludedFromPoolObjects.Remove(PName);
                 db?.excludedFromPoolObjects.Remove(WName);

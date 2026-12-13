@@ -7,4 +7,9 @@
     <AssemblyVersion>0.1.0.0</AssemblyVersion>
     <DebugType>portable</DebugType>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Reusable LoL code (Flash/Ghost, item and rune stars), compiled into this mod: see mods/Shared/README.md -->
+    <Compile Include="..\Shared\**\*.cs" Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(GameManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
 </Project>
