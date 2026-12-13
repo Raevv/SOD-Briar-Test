@@ -88,6 +88,8 @@ namespace BriarMod
             _bundle = null;
         }
 
+        public static UvData GetUv(string key) => key != null && Uv.TryGetValue(key, out UvData d) ? d : null;
+
         private static void ParseUv(string text)
         {
             foreach (string line in text.Split('\n'))
@@ -141,11 +143,68 @@ namespace BriarMod
             GameObject go = Object.Instantiate(prefab, pos, rot, parent);
             go.name = name;
             foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true))
-                if (Uv.TryGetValue(name + "/" + ps.name, out UvData d)) ps.gameObject.AddComponent<FxUvScroll>().data = d;
+                if (Uv.TryGetValue(name + "/" + ps.name, out UvData d)) ps.gameObject.AddComponent<FxUvScroll>().key = name + "/" + ps.name;
             foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true)) ps.Play(false);
             Object.Destroy(go, 2.5f);
             return go;
         }
+
+        // ---------------------------------------------------------------- wiring into Briar's attack (registration time)
+        // The attack instances are runtime clones of Vesper's (BriarRegistry). Their effect objects stay (sounds,
+        // FxAttachToEntity, camera shake, network path), but Vesper's visuals are switched off:
+        //  - startEffect / startEffectNoStop / endEffect: Vesper's swing; Briar's trail is played by PlayTrail instead,
+        //    because it depends on the animation (Attack1_AB / Attack2_AB / crit);
+        //  - fxHitMain / fxHitSub: impact on the target, played by the server for everyone (DewEffect, by path in the
+        //    prefab): our impact prefab is added inside them, so it is networked like Vesper's.
+        public static void ReplaceAttackVisuals(MeleeAttackInstance inst, string impactPrefab)
+        {
+            if (inst == null) return;
+            if (!Prefabs.TryGetValue(impactPrefab, out GameObject prefab)) { BriarLog.Warn($"VFX: {impactPrefab} missing, {inst.name} keeps Vesper's visuals"); return; }
+            var stripped = new List<string>();
+            foreach (GameObject fx in new[] { inst.startEffect, inst.startEffectNoStop, inst.endEffect, inst.fxHitMain, inst.fxHitSub }.Where(g => g != null).Distinct())
+                stripped.Add(fx.name + ":" + StripVisuals(fx));
+            foreach (GameObject hit in new[] { inst.fxHitMain, inst.fxHitSub }.Where(g => g != null).Distinct())
+            {
+                GameObject child = Object.Instantiate(prefab, hit.transform, false);
+                child.name = impactPrefab; // the name is also the UV-scroll key (FxUvScroll)
+                child.transform.localPosition = Vector3.zero;
+                child.transform.localRotation = Quaternion.identity;
+                foreach (ParticleSystem ps in child.GetComponentsInChildren<ParticleSystem>(true))
+                    if (Uv.ContainsKey(impactPrefab + "/" + ps.name)) ps.gameObject.AddComponent<FxUvScroll>().key = impactPrefab + "/" + ps.name;
+            }
+            BriarLog.Info($"VFX: {inst.name}: Vesper's visuals off ({string.Join(", ", stripped)}), impact {impactPrefab} in " +
+                          $"{(inst.fxHitMain != null ? inst.fxHitMain.name : "-")}/{(inst.fxHitSub != null ? inst.fxHitSub.name : "-")}");
+        }
+
+        // Turns off particles, renderers and lights of one of Vesper's effect objects; keeps everything else (sound, shake...).
+        private static string StripVisuals(GameObject fx)
+        {
+            int ps = 0, r = 0, l = 0;
+            foreach (ParticleSystem p in fx.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var em = p.emission; em.enabled = false;
+                ps++;
+            }
+            foreach (Renderer rd in fx.GetComponentsInChildren<Renderer>(true)) { rd.enabled = false; r++; }
+            foreach (Light li in fx.GetComponentsInChildren<Light>(true)) { li.enabled = false; l++; }
+            return $"{ps} ps/{r} renderers/{l} lights";
+        }
+
+        // ---------------------------------------------------------------- trail at each attack (every machine)
+        // Last ability clip played by each Briar animator (recorded by the patch below, on every machine).
+        private static readonly Dictionary<EntityAnimation, string> LastClip = new Dictionary<EntityAnimation, string>();
+        public static void RecordClip(EntityAnimation anim, string clip) { if (anim != null) LastClip[anim] = clip; }
+
+        public static void PlayTrail(Entity caster, bool crit)
+        {
+            if (caster == null || Prefabs.Count == 0) return;
+            string clip = caster.Animation != null && LastClip.TryGetValue(caster.Animation, out string c) ? c : null;
+            int index = crit ? 2 : clip == "Attack2_AB" ? 1 : 0;
+            Transform t = caster.transform;
+            Spawn(AttackFx[index].trail, t.position, t.rotation, t);
+            if (_trailLogs++ < 6) BriarLog.Info($"VFX trail {AttackFx[index].trail} (last clip {clip ?? "?"}, crit={crit})");
+        }
+        private static int _trailLogs;
 
         // Plays the 3 attack FX one after the other.
         public static IEnumerator PlayAll(Hero hero)
@@ -162,7 +221,8 @@ namespace BriarMod
     // Runtime twin of the Unity project's BriarFxUvScroll: scrolls the UVs of a per-instance copy of the particle mesh.
     internal class FxUvScroll : MonoBehaviour
     {
-        public BriarVfx.UvData data;
+        public string key;           // "prefab/emitter" in BriarVfx.Uv (a string survives Instantiate, used by the game's FX pool)
+        private BriarVfx.UvData data;
         private ParticleSystem _ps;
         private ParticleSystemRenderer _renderer;
         private Mesh _copy;
@@ -172,6 +232,10 @@ namespace BriarMod
         {
             _ps = GetComponent<ParticleSystem>();
             _renderer = GetComponent<ParticleSystemRenderer>();
+            data = BriarVfx.GetUv(key);
+            if (data == null) // fallback from the names: .../Briar_Base_<effect>/<emitter> (names survive any copy)
+                for (Transform p = transform.parent; p != null && data == null; p = p.parent)
+                    if (p.name.StartsWith("Briar_Base_")) data = BriarVfx.GetUv(p.name.Replace("(Clone)", "").Trim() + "/" + name);
             if (_renderer == null || _renderer.mesh == null || data == null) { enabled = false; return; }
             _copy = Instantiate(_renderer.mesh);
             _baseUv = _copy.uv;
@@ -197,6 +261,23 @@ namespace BriarMod
         private void OnDestroy()
         {
             if (_copy != null) Destroy(_copy);
+        }
+    }
+}
+
+namespace BriarMod
+{
+    // Records which clip Briar's animator plays (every machine runs this RPC), so PlayTrail picks the matching trail.
+    [HarmonyLib.HarmonyPatch(typeof(EntityAnimation), "UserCode_RpcPlayAbilityAnimation__DewAnimationClip__Int32__Single")]
+    internal static class Patch_EntityAnimation_RecordAbilityClip
+    {
+        private static void Postfix(EntityAnimation __instance, DewAnimationClip clip, int index)
+        {
+            if (clip == null || !BriarAnimations.IsBriarAnimator(__instance)) return;
+            DewAnimationClip resolved = BriarAnimations.Convert(clip);
+            if (resolved?.entries == null || resolved.entries.Length == 0) return;
+            DewAnimationEntry e = resolved.entries[Mathf.Clamp(index, 0, resolved.entries.Length - 1)];
+            if (e?.rawClip != null) BriarVfx.RecordClip(__instance, e.rawClip.name);
         }
     }
 }

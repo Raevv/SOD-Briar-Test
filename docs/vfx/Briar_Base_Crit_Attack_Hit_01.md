@@ -41,6 +41,7 @@ Durée totale estimée : **0.5 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-13 | « augmenter un peu la taille, x1.25, plus lisible (gros monstres) » — après test en jeu | `scale: 1.25` |
 
 ## Données (lues par le générateur Unity)
 
@@ -48,7 +49,7 @@ Durée totale estimée : **0.5 s**.
 effect: Briar_Base_Crit_Attack_Hit_01
 attach: target
 anims: Crit
-scale: 1
+scale: 1.25
 
 emitter: bright_flash
   shape: quad

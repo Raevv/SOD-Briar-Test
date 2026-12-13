@@ -33,6 +33,7 @@ Durée totale estimée : **0.3 s**.
 |---|---|---|
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
 | 2026-12-13 | « les traînées apparaissent sans animation » | Défilement appliqué aux UV du maillage (le shader ignorait le décalage de matériau) |
+| 2026-12-13 | « augmenter un peu la taille, x1.25, plus lisible (gros monstres) » — après test en jeu | `scale: 1.25` |
 
 ## Données (lues par le générateur Unity)
 
@@ -40,7 +41,7 @@ Durée totale estimée : **0.3 s**.
 effect: Briar_Base_BA_Swipe_02
 attach: caster
 anims: Attack2_AB
-scale: 1
+scale: 1.25
 
 emitter: Mid
   shape: mesh briar_base_attack2_swipes
