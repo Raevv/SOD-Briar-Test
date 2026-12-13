@@ -79,6 +79,10 @@ namespace SodLol
             catch { dest = start; }
             trigger.CreateBasicEffect(hero, new InvulnerableEffect(), FlashInvulnerable, "lol_flash_invul", DuplicateEffectBehavior.UsePrevious);
             hero.Teleport(hero, dest);
+            // The move order given before the Flash (click-to-move destination, or the spot where the hero
+            // stood) survives the warp: the hero would walk back to it. Clear it; held movement keys
+            // give a new direction on the next frame.
+            try { hero.Control.ClearMovement(); } catch (Exception e) { Log("Flash: ClearMovement failed: " + e.Message); }
             Log($"Flash {Vector3.Distance(start, dest):0.0} m");
         }
 
