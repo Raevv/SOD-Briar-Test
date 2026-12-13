@@ -219,6 +219,45 @@ namespace BriarMod
             BriarLog.Info("W state: " + BriarW.Describe());
         }
 
+        // Unblock a run: skills / essences lying on the ground that a player can't see (e.g. a modded skill missing
+        // from a friend's mod build) can keep the world from being left. List them, then destroy them (host).
+        [ConsoleCommand("Briar: lists the skills and essences lying on the ground (no owner)", "briar_ground")]
+        private void GroundCommand() => GroundScan(false);
+
+        [ConsoleCommand("Briar: DESTROYS every skill and essence lying on the ground (host only)", "briar_ground_clear")]
+        private void GroundClearCommand() => GroundScan(true);
+
+        private static void GroundScan(bool destroy)
+        {
+            if (destroy && !Mirror.NetworkServer.active) { BriarLog.Warn("briar_ground_clear: host only"); return; }
+            int n = 0;
+            foreach (SkillTrigger s in Object.FindObjectsOfType<SkillTrigger>())
+            {
+                if (s == null || s.owner != null) continue;
+                n++;
+                BriarLog.Info($"Ground: skill {s.GetType().Name} lvl {s.level} at {s.transform.position}{(destroy ? " -> destroyed" : "")}");
+                if (destroy) s.Destroy();
+            }
+            foreach (Gem g in Object.FindObjectsOfType<Gem>())
+            {
+                if (g == null || g.owner != null) continue;
+                n++;
+                BriarLog.Info($"Ground: essence {g.GetType().Name} at {g.transform.position}{(destroy ? " -> destroyed" : "")}");
+                if (destroy) g.Destroy();
+            }
+            BriarLog.Info($"Ground: {n} object(s){(destroy ? " destroyed" : "")}");
+        }
+
+        // Last resort when a run is stuck: the game's own server function that loads the next world (zone).
+        [ConsoleCommand("Briar: forces the travel to the next world (ZoneManager.LoadNextZoneByContentSettings, host only)", "briar_next_zone")]
+        private void NextZoneCommand()
+        {
+            ZoneManager zm = NetworkedManagerBase<ZoneManager>.softInstance;
+            if (zm == null || !Mirror.NetworkServer.active) { BriarLog.Warn("briar_next_zone: needs a run, as host"); return; }
+            BriarLog.Info("briar_next_zone: loading the next world");
+            zm.LoadNextZoneByContentSettings();
+        }
+
         [ConsoleCommand("Briar: registration status", "briar_status")]
         private void StatusCommand()
         {
