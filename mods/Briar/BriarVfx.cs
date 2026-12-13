@@ -170,7 +170,14 @@ namespace BriarMod
                 child.transform.localPosition = Vector3.zero;
                 child.transform.localRotation = Quaternion.identity;
                 foreach (ParticleSystem ps in child.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    // Only DewEffect may start it (on the target). With playOnAwake it also fired by itself on Briar
+                    // each time the attack instance was activated (in-game test 2026-12-13).
+                    var main = ps.main;
+                    main.playOnAwake = false;
+                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                     if (Uv.ContainsKey(impactPrefab + "/" + ps.name)) ps.gameObject.AddComponent<FxUvScroll>().key = impactPrefab + "/" + ps.name;
+                }
                 // The game moves an effect onto its target through IAttachableToEntity components (FxAttachToEntity).
                 // Vesper's are on the visual children we switched off, not on 'Hit' itself: without our own, the
                 // impact stayed where the attack instance is, i.e. on Briar (in-game test 2026-12-13).
