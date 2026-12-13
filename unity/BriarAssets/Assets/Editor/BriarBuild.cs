@@ -75,11 +75,11 @@ public static class BriarBuild
     private static readonly string[] GlbSources = { "../../../assets-source/briar.glb" };
 
     // W Blood Frenzy look (LoL skin0: initialSubmeshToHide = "HeadFrenzy FrenzyDaggers"; while frenzied the head
-    // and the shackle blades are swapped: ShackleBlades and FrenzyDaggers sit at the same place in the glb).
+    // is swapped and the FrenzyDaggers are added; the ShackleBlades stay, checked in game 2026-12-13).
     // Two copies of the mesh, same submeshes and materials, the hidden ones with no triangles. The mod swaps them.
     public const string MeshNormalName = "Briar_Mesh_Normal", MeshFrenzyName = "Briar_Mesh_Frenzy";
     private static readonly string[] HiddenNormal = { "HeadFrenzy", "FrenzyDaggers" };
-    private static readonly string[] HiddenFrenzy = { "HeadBase", "ShackleBlades" };
+    private static readonly string[] HiddenFrenzy = { "HeadBase" }; // ShackleBlades stay (checked in game)
 
     private static void CopyGlbSource()
     {

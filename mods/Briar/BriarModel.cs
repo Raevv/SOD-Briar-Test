@@ -80,7 +80,7 @@ namespace BriarMod
         public static AnimationClip Clip(string name) => name != null && Clips.TryGetValue(name, out AnimationClip c) ? c : null;
 
         // W Blood Frenzy look: two copies of the mesh made by BriarBuild (same submeshes/materials; normal hides
-        // HeadFrenzy + FrenzyDaggers, frenzy hides HeadBase + ShackleBlades). Null with an older bundle.
+        // HeadFrenzy + FrenzyDaggers, frenzy hides HeadBase). Null with an older bundle.
         private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
 
         public static Mesh GetMesh(string name)
