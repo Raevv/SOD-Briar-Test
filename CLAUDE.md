@@ -40,6 +40,9 @@ L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi
 - **Rien ne va dans le mod avant que l'utilisateur dise « validé »** après sa revue dans Unity (scène `Assets/Briar/VFX/VFX_Preview.unity`, guide §7.2).
 - Après toute modification du générateur Unity : contrôle de non-régression par signature (guide §6.3).
 
+## SFX (sons)
+- **Toute demande de sons** (« ajoute les sons du Q »…) suit **`docs/SFX_GUIDE.md`** (section « AJOUTER LES SONS D'UN SORT ») ; table des events : `docs/sfx/briar_sound_map.md`, code : `mods/Briar/BriarSfx.cs`, bundle : `tools\build-sfx.cmd`.
+
 ## Chemins
 | Quoi | Chemin |
 |---|---|
