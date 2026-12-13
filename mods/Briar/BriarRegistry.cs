@@ -178,9 +178,6 @@ namespace BriarMod
         private static St_Briar_Q CreateQ()
         {
             Ai_Briar_Q ai = CloneAs<Ai_Briar_Q>(DewResources.GetByShortTypeName<AbilityInstance>(SourceQInstance), typeof(AbilityInstance), QInstanceAssetId);
-            ai.stunDuration = 1f;
-            ai.armorReductionPercent = 20f;
-            ai.armorReductionDuration = 4f;
             Register(GuidPrefix + "q.instance.v1", ai.name, typeof(Ai_Briar_Q), ai.gameObject, QInstanceAssetId);
             BriarLog.Info($"Ai_Briar_Q: dashSpeed={ai.dashSpeed}, goalDist={ai.dashGoalDist}, damage=[{ai.damage}], heal=[{ai.healAmount}]");
 
@@ -195,8 +192,11 @@ namespace BriarMod
             }
             Sprite qIcon = BriarModel.GetIcon("briarq");
             if (qIcon != null) foreach (TriggerConfig c in st.configs) c.triggerIcon = qIcon;
+            // LoL cost is Health (Ai_Briar_Q), not mana. _manaCost is internal: its setter needs a live parent.
+            FieldInfo manaField = typeof(TriggerConfig).GetField("_manaCost", BindingFlags.Instance | BindingFlags.NonPublic);
+            foreach (TriggerConfig c in st.configs) manaField?.SetValue(c, 0f);
             TriggerConfig c0 = st.configs[0];
-            BriarLog.Info($"St_Briar_Q: castMethod={c0.castMethod.type}, cooldown={c0.cooldownTime}s, spawns {c0.spawnedInstanceRef.typeName}");
+            BriarLog.Info($"St_Briar_Q: castMethod={c0.castMethod.type}, range={c0.castMethod._range}, cooldown={c0.cooldownTime}s, spawns {c0.spawnedInstanceRef.typeName}");
             Register(GuidPrefix + "q.trigger.v1", st.name, typeof(St_Briar_Q), st.gameObject, QTriggerAssetId);
             return st;
         }

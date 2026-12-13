@@ -9,11 +9,13 @@ namespace BriarMod
         // Mod settings (Mods -> Briar -> gear): passive values. Loaded by the game before Awake,
         // saved as QuickSave/Mods/<id>/BriarModBehaviour.passive.json. Keep the field name.
         public BriarPassiveSettings passive = new BriarPassiveSettings();
+        public BriarQSettings headRush = new BriarQSettings(); // BriarModBehaviour.headRush.json
 
         public override void OnConfigChanged()
         {
             base.OnConfigChanged();
             BriarPassive.Apply(passive);
+            BriarQTuning.Apply(headRush);
         }
 
         private void Awake()
@@ -24,6 +26,7 @@ namespace BriarMod
             BriarLog.Info($"Loading {mod.metadata.id} v{mod.metadata.modVer} from {mod.path}");
             harmony.PatchAll(typeof(BriarModBehaviour).Assembly);
             BriarPassive.Apply(passive);
+            BriarQTuning.Apply(headRush);
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
             BriarVfx.Load(mod.path);   // assets/briar_vfx.bundle, built by tools/build-vfx.ps1
             BriarRegistry.ModPath = mod.path;

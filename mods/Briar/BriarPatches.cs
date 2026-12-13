@@ -73,8 +73,7 @@ namespace BriarMod
         };
 
         // Skill texts live in DewLocalization.data.skills["<St_ name minus St_>"] (DewLocalization.GetSkillKey).
-        // We copy Chomp's entry (its description computes numbers from the "damage"/"healAmount" fields,
-        // which Ai_Briar_Q also has) and rename it. One entry per language, added on first access.
+        // Our own texts (BuildQText, BuildPassiveText), values from static fields of St_Briar_Q / St_Briar_P.
         public const string QKey = "Briar_Q";
         private const string QSourceKey = "R_Chomp";
         private static readonly List<Dictionary<string, SkillData>> _injected = new List<Dictionary<string, SkillData>>();
@@ -90,23 +89,61 @@ namespace BriarMod
             }
             if (d.skills.ContainsKey(QKey)) return;
             if (!d.skills.TryGetValue(QSourceKey, out SkillData src) || src == null) return;
-            SkillData q = new SkillData
-            {
-                memory = "Briar pounces on her prey. (Placeholder: Chomp's visuals.)",
-                configs = new List<SkillConfigData>()
-            };
-            foreach (SkillConfigData c in src.configs)
-            {
-                q.configs.Add(new SkillConfigData
-                {
-                    name = "Head Rush",
-                    description = c.description, // "... deals {damage} and restores {healAmount} Health."
-                    shortDescription = "Leap to a target enemy: damage, 1s stun, -20% armor for 4s, heal."
-                });
-            }
-            d.skills[QKey] = q;
+            _qConfigCount = Mathf.Max(1, src.configs.Count); // one text per trigger config (same count as Chomp)
+            d.skills[QKey] = BuildQText();
             if (!_injected.Contains(d.skills)) _injected.Add(d.skills);
         }
+
+        private static int _qConfigCount = 1;
+
+        public static void RefreshQText()
+        {
+            foreach (Dictionary<string, SkillData> skills in _injected)
+                if (skills != null && skills.ContainsKey(QKey)) skills[QKey] = BuildQText();
+        }
+
+        // Head Rush, values from St_Briar_Q's static ScalingValues (BriarQTuning.Apply) and BriarQSettings.
+        private static SkillData BuildQText()
+        {
+            BriarQSettings s = BriarQTuning.S;
+            string Y(string t) => "<color=yellow>" + t + "</color>";
+            string N(float v) => v.ToString("0.##");
+            var n = new List<LocaleNode>();
+            void T(string t) => n.Add(new LocaleNode { type = LocaleNodeType.Text, textData = t });
+            void E(string field, string format) => n.Add(Expr("St_Briar_Q::" + field, format));
+
+            if (s.healthCostPercent > 0f) T($"Costs {N(s.healthCostPercent)}% of current {Y("Health")}. ");
+            T($"{Y("Briar")} leaps to the target enemy, dealing ");
+            E("qDamage", "#,##0");
+            T($" {Y("physical damage")}");
+            if (s.stunDuration > 0f) T($", {Y("stunning")} it for {N(s.stunDuration)} seconds");
+            T($" and reducing its {Y("Armor")} by ");
+            E("qArmorShred", "P0");
+            T($" for {N(s.armorShredDuration)} seconds.");
+            if (s.appliesOnHit) T($" Applies {Y("on-hit effects")}.");
+
+            var data = new SkillData { memory = "Briar pounces on her prey. (Placeholder: Chomp's visuals.)", configs = new List<SkillConfigData>() };
+            for (int i = 0; i < _qConfigCount; i++)
+            {
+                data.configs.Add(new SkillConfigData
+                {
+                    name = "Head Rush",
+                    description = n,
+                    shortDescription = "Leap to an enemy: physical damage, stun and Armor reduction."
+                });
+            }
+            return data;
+        }
+
+        private static LocaleNode Expr(string key, string format) => new LocaleNode
+        {
+            type = LocaleNodeType.Expression,
+            expressionData = new ExpressionData
+            {
+                raw = key, format = format,
+                nodes = new List<ExpressionChildNode> { new ExpressionChildNode { type = ExpressionChildNodeType.FieldName, value = key } }
+            }
+        };
 
         public static void RemoveSkillTexts()
         {
@@ -175,10 +212,12 @@ namespace BriarMod
                 var dict = AccessTools.Field(typeof(DewLocalizationBuildData), "_fieldInfos").GetValue(DewLocalization.buildData)
                     as Dictionary<string, DewFieldInfo>;
                 if (dict == null) { BriarLog.Warn("Passive text: no fieldInfos (values will show as errors)"); return; }
-                foreach (string f in new[] { "bleedTick", "bleedHeal", "healAmp" })
+                foreach ((System.Type type, string f) in new[] {
+                    (typeof(St_Briar_P), "bleedTick"), (typeof(St_Briar_P), "bleedHeal"), (typeof(St_Briar_P), "healAmp"),
+                    (typeof(St_Briar_Q), "qDamage"), (typeof(St_Briar_Q), "qArmorShred"), (typeof(St_Briar_Q), "qCooldown") })
                 {
-                    var fi = typeof(St_Briar_P).GetField(f);
-                    dict["St_Briar_P::" + f] = new DewFieldInfo
+                    var fi = type.GetField(f);
+                    dict[type.Name + "::" + f] = new DewFieldInfo
                     {
                         requiresTarget = false,
                         valueGetters = new System.Func<object, object>[] { _ => fi.GetValue(null) },
