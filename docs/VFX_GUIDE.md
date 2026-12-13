@@ -1,106 +1,346 @@
-# Guide VFX : comment Shape of Dreams gère ses effets, et comment y brancher ceux de Briar
+# Guide VFX : recréer les effets de LoL dans Shape of Dreams
 
-Rédigé le 2026-12-13 à partir de `decompiled/` (jeu r.1.4.2.1_s), de `references/` et des fichiers du jeu.
-Légende : ✅ vérifié dans le code ou les fichiers · 🔶 déduction solide, à confirmer en jeu · ❓ inconnu, test prévu.
+Guide de référence pour **créer un nouvel effet visuel** (sort, attaque, buff…) pour un héros moddé, écrit pour une session
+qui n'a jamais vu ce travail. Méthode validée de bout en bout avec les effets des auto-attaques de Briar (2026-12-13,
+jeu r.1.4.2.1_s, Unity 6000.0.77f1, URP 17.0.4).
+
+Légende : ✅ vérifié (code, fichiers ou test en jeu) · 🔶 déduction solide · ❓ non vérifié.
+
+**Pour une nouvelle demande d'effet, aller directement au §10 « CRÉER UN NOUVEL EFFET ».**
+Exemples complets : les 5 fiches de `docs/vfx/` (traînées `BA_Swipe_*` = maillages qui défilent, impacts `*_Hit_01` = quads, étincelles, flipbook).
 
 ---
 
-## 1. Résumé (à lire en premier)
+## 0. Vue d'ensemble
+
+```
+assets-source/briar/ (LoL, local)          docs/vfx/<Effet>.md (fiche, versionnée)          Unity (unity/BriarAssets)                    Jeu
+skin0.py  ──tools/LolVfx──►  1er jet de fiche  ──retouches + revue──►  bloc ```vfx```  ──BriarVfxBuild──►  prefabs + scène + captures
+*.png / *.scb ─────────────────────────────────────────────────────────────────────────────►  textures, maillages
+                                                                                     └──BuildBundle──► mods/Briar/assets/briar_vfx.bundle ──deploy──► BriarVfx.cs (mod)
+```
+
+- La **fiche** (`docs/vfx/<Effet>.md`) est la **source de vérité** de chaque effet. Le générateur Unity ne lit **que** son bloc ```` ```vfx ````, jamais les fichiers LoL.
+- Aucun asset LoL n'est versionné : `assets-source/`, `unity/BriarAssets/Assets/Briar/` (textures copiées, prefabs, scène), `docs/vfx/previews/` (captures) et `*.bundle` sont dans `.gitignore`. Seuls les fiches, les scripts et la doc partent sur GitHub.
+
+---
+
+## 1. Comment Shape of Dreams gère les VFX
 
 | Question | Réponse |
 |---|---|
-| Technologie | **Particle System (Shuriken)** partout ✅. VFX Graph est présent (`Unity.VisualEffectGraph.Runtime.dll`, `DewEffect` sait jouer des `VisualEffect`) mais marginal. → **On utilise des Particle Systems.** |
-| Pipeline | **URP 17.0.4**, Unity **6000.0.77f1** ✅ (même projet que le modèle : `unity/BriarAssets`). |
-| Shader des particules du jeu | **`Dew/Dew Particles Unlit`** (et une variante `... Unlit Front`) ✅ : copie du shader URP *Particles/Unlit* (même interface d'éditeur `ParticlesUnlitShader`, mêmes mots-clés `_SURFACE_TYPE_TRANSPARENT`, `_ADDSUBDIFF`, `SOFTPARTICLES`, `_FADING_ON`, `_ALPHATEST_ON`, `_EMISSION`). Autres shaders d'effets vus : `Shader Graphs/URP_Add_CG`, `URP_Blend_CG`, `Fx_dissolve_particle_apb`, `Hovl/Particles/Blend_LinePath` (packs d'effets du Store). |
-| Shader dans nos prefabs | **URP `Universal Render Pipeline/Particles/Unlit`** dans Unity. En jeu, si nos particules ne s'affichent pas (même piège que le shader Lit des corps, guide héros §8.3-1), on remplace le shader par `Dew/Dew Particles Unlit` récupéré sur un matériau du jeu, en gardant les propriétés (mêmes noms) ❓. |
-| Qui joue l'effet | **Chaque machine en local** ✅. Le serveur n'envoie qu'un petit message « joue l'enfant n° X de tel objet réseau » ; les particules ne sont jamais synchronisées. |
-| Échelle | 1 unité Unity = 1 m. Le modèle de Briar (`briar.glb`) mesure **1,60** unité de haut, affiché tel quel en jeu ✅. **1 unité LoL = 0,01 unité Unity** 🔶 (le glb est le maillage LoL divisé par 100). |
+| Technologie | **Particle System (Shuriken)** ✅. VFX Graph existe dans le jeu mais est marginal. On ne fait que des Particle Systems. |
+| Pipeline | **URP 17.0.4**, Unity **6000.0.77f1** ✅ (projet `unity/BriarAssets`, le même que pour le modèle). |
+| Shader de particules du jeu | `Dew/Dew Particles Unlit` (+ variante `... Unlit Front`) : **copie** du shader URP *Particles/Unlit* (mêmes propriétés et mots-clés) ✅. |
+| Shader de nos effets | **URP `Universal Render Pipeline/Particles/Unlit`**, fourni par le bundle. **S'affiche correctement en jeu** ✅ (testé 2026-12-13). ⚠️ C'est l'inverse des corps : un matériau URP *Lit* d'un bundle n'affiche que son ombre (guide héros §8.3). Secours : la commande `briar_fx_shader` bascule tous nos matériaux sur `Dew/Dew Particles Unlit`. |
+| Échelle | 1 unité Unity = 1 m. **1 unité LoL = 0,01 m** ✅ (le modèle `briar.glb` est le maillage LoL ÷ 100, 1,60 m). Les effets sont ensuite agrandis ×1,25 pour la lisibilité en jeu (`scale` des fiches, choisi en jeu). |
+| Repère | LoL est en main gauche : **X inversé** par rapport à Unity ✅ (positions, vitesses, maillages ; les rotations Y et Z changent de signe). |
+| Qui joue l'effet | **Chaque machine en local** ✅. Le serveur n'envoie qu'un petit message « joue l'enfant n° X de tel objet réseau » ; les particules ne sont jamais synchronisées (§1.2). |
+
+### 1.1 Un effet du jeu = un GameObject enfant d'un prefab ✅
+Les effets du jeu ne sont pas des assets séparés : ce sont des **enfants désactivés** du prefab qui les joue (`AbilityInstance`, projectile, héros…), référencés par des champs `GameObject` :
+- `AbilityInstance.startEffect`, `startEffectNoStop`, `endEffect` (`decompiled/Dew.Core/AbilityInstance.cs` l.53-57) ;
+- `MeleeAttackInstance.fxHitMain`, `fxHitSub` (`decompiled/Dew.Core/MeleeAttackInstance.cs` l.19-21) ;
+- champs propres à chaque sort (ex. `Ai_R_Chomp.chompHitEffect`, `chompCasterEffect`, recopiés dans notre `Ai_Briar_Q`).
+
+Moteur : `DewEffect` (`decompiled/Dew.Core/DewEffect.cs`) :
+- `Play(go, …)` joue l'objet sur place ; `PlayNew(go, …)` joue une copie prise dans un pool ;
+- variantes `(…, Entity attach)` : l'effet suit une entité **via les composants `IAttachableToEntity`**, surtout `FxAttachToEntity` (`position` : `Base, Center, Above, Head, LeftHand, RightHand, …` ; `rotation`) ;
+- à la première lecture, le jeu « cuit » un plan de lecture et réduit le nombre de particules selon la qualité graphique (`BakeQualityScaling`).
+
+### 1.2 Réseau ✅
+- `FxPlay(go)` dans une `AbilityInstance` : **local**. L'instance est un objet réseau créé par le serveur puis répliqué : son `OnCreate` tourne aussi sur chaque client, qui joue donc `startEffect` lui-même.
+- `FxPlayNetworked(go, entity)` (ex. `fxHitMain`, appelé par le serveur à l'impact) → message `PlayAttachedEffectMessage { parent, pathId, entity }` → chaque client retrouve l'enfant par **son chemin dans le prefab** et le joue.
+- **Conséquence** : un effet placé **à l'intérieur** d'un emplacement d'effet d'un prefab que tous les joueurs ont à l'identique est synchronisé gratuitement. C'est le cas de nos clones (le mod enregistre Briar à l'identique chez chaque joueur qui a la même version).
 
 ---
 
-## 2. Comment un effet est joué (code)
+## 2. Les fichiers et outils
 
-### 2.1 Un effet = un GameObject enfant d'un prefab ✅
-Les effets ne sont pas des assets à part : ce sont des **enfants** (désactivés) du prefab qui les utilise (héros, `AbilityInstance`, projectile…), référencés par des champs `GameObject` :
-- `AbilityInstance.startEffect`, `startEffectNoStop`, `endEffect` (`Dew.Core/AbilityInstance.cs` l.53-57) ;
-- `MeleeAttackInstance.fxHitMain`, `fxHitSub` (`Dew.Core/MeleeAttackInstance.cs` l.19-21).
-
-Le moteur d'effets est `DewEffect` (`Dew.Core/DewEffect.cs`, 2 750 lignes) :
-- `DewEffect.Play(go, …)` : joue l'objet sur place ; `PlayNew(go, …)` : joue une **copie** prise dans un pool (`PlayIntoPool`, l.818 ; 10 copies actives max par pool, réduit si le jeu rame) ;
-- variantes `(…, Entity attach)` : l'effet suit une entité. L'attache passe par les composants qui implémentent `IAttachableToEntity`, surtout **`FxAttachToEntity`** (`position` : `Base, Center, Above, Head, LeftHand, RightHand, LeftFoot, RightFoot, Weapon, Muzzle` ; `rotation` ; `scale` : `EntityRadiusHeight`…) ;
-- `BakeQualityScaling` / `FxPlayPlan` : à la première lecture, le jeu « cuit » un plan de lecture (liste des `ParticleSystem`, `VisualEffect`, secousses caméra) et réduit le nombre de particules selon la qualité graphique ;
-- composants utilitaires posables sur un effet : `FxParticleSystem` (comportement à l'arrêt), `FxMeshTrail`, `FxMaterialProperty` (anime une propriété de matériau), `FxPointLight`, `FxCameraShake`, `FxEntityColor`…
-
-### 2.2 Réseau ✅
-- `FxPlay(go, …)` dans une `AbilityInstance` : **local**. Comme l'`AbilityInstance` est un objet réseau créé par le serveur puis répliqué, son `OnCreate` tourne aussi sur chaque client, qui joue donc `startEffect` lui-même (`AbilityInstance.cs` l.259-260).
-- `FxPlayNetworked(go, entity)` (ex. `fxHitMain` à l'impact, exécuté sur le serveur seulement) → `DewEffect.PlayNetworked` → `NetworkServer.SendToAll(PlayAttachedEffectMessage { parent = NetworkIdentity, pathId, entity })`. Le client retrouve l'effet par **`pathId` = chemin de l'enfant dans le prefab** (`ResolvePathById`) puis le joue localement.
-- Conséquence : **un effet ajouté comme enfant d'un prefab que tous les joueurs ont à l'identique est synchronisé gratuitement.** C'est le cas de nos clones (Briar est enregistré à l'exécution par le mod, à l'identique chez chaque joueur qui a la même version du mod).
-
-### 2.3 Les attaques de base ✅
-- `MeleeAttackInstance.OnCreate` oriente l'instance vers la cible, **met à l'échelle `startEffect`/`startEffectNoStop`/`endEffect` selon la portée de l'attaque** (`ProcessRange(1)`), puis (serveur) cherche les cibles ; `OnHit` joue `fxHitMain` sur la cible principale et `fxHitSub` sur les secondaires.
-- L'attaque de Briar (`At_Briar_Attack` → `Ai_Briar_Attack` / `Ai_Briar_Attack_Crit`) est un **clone à l'exécution** de celle de Vesper (`Ai_Atk_VesperMace[_Crit]`) : elle porte donc encore les effets de Vesper dans ces champs.
-
----
-
-## 3. Intégration dans le mod (✅ validée en jeu le 2026-12-13, `mods/Briar/BriarVfx.cs`)
-
-**Ce qui a été fait** (le plan initial suit) :
-- Bundle `assets/briar_vfx.bundle` : copies des prefabs sans le script de prévisualisation + `briar_vfx_uv.txt` (réglages de défilement), lus par le mod. Le shader URP *Particles/Unlit* du bundle s’affiche tel quel en jeu ✅ (`briar_fx_shader` bascule sur `Dew/Dew Particles Unlit` si besoin).
-- **Traînée** : jouée en local par `Ai_Briar_Attack.OnCreate` (toutes les machines, au moment du coup), variante choisie d’après le dernier clip joué par l’animateur de Briar (patch de `EntityAnimation.UserCode_RpcPlayAbilityAnimation…`). Les visuels de Vesper (`startEffect`…) sont coupés (particules, rendus, lumières), le son et la secousse restent.
-- **Impact** : notre prefab est ajouté **dans** `fxHitMain`/`fxHitSub` (joués par le serveur pour tous, par chemin) ; sans cible, il est joué en local 1,2 m devant Briar.
-- **Pièges vérifiés en jeu** : (1) le shader de particules ignore `_BaseMap_ST` → défilement par les UV du maillage ; (2) un effet n’est placé sur sa cible que par un composant `IAttachableToEntity` : ajouter `FxAttachToEntity` (ceux de Vesper étaient sur ses enfants coupés) ; (3) `playOnAwake = false` sur les particules rangées dans un prefab du jeu, sinon elles partent dès que l’objet s’active (impact en double sur Briar) ; (4) taille finale ×1,25 (`scale` des fiches) pour la lisibilité.
-
-### Plan initial
-
-1. **Bundle** : nos prefabs d'effets dans un bundle à part (`briar_vfx.bundle`) ou dans `briar.bundle` (même script de build).
-2. **Test** : commande console `briar_fx <nom>` qui fait `DewEffect.PlayNew(prefab, hero)` sur notre héros, en local.
-3. **Branchement** : au moment de l'enregistrement de Briar (`BriarRegistry`), instancier nos prefabs **comme enfants** des clones `Ai_Briar_Attack` / `_Crit` et les mettre dans `startEffect` (traînée de l'arme) et `fxHitMain`/`fxHitSub` (impact sur la cible), à la place de ceux de Vesper. Le réseau suit tout seul (§2.2).
-4. **Variantes** : LoL alterne plusieurs traînées (`Swipe_01..06`) selon le clip d'attaque. L'attaque du jeu n'a que 2 entrées d'animation ; on choisira la traînée en même temps que le clip (`BriarAnimations`, patch de `ResolveAbilityClip`), localement.
-5. **Composants du jeu dans le bundle** ❓ : un MonoBehaviour du mod ne peut pas être référencé par un bundle (le mod est chargé sous un nom d'assembly changeant). Les comportements nécessaires (`FxAttachToEntity`, défilement d'UV…) sont donc **ajoutés par le mod à l'exécution**. Alternative non testée : copier localement `Dew.Core.dll` dans le projet Unity pour poser directement les composants du jeu (jamais versionné).
-
-### Tests à faire en jeu, dans l'ordre
-1. Un Particle System URP *Particles/Unlit* venant du bundle s'affiche-t-il ? (sinon : remplacement par `Dew/Dew Particles Unlit`, voir §1)
-2. Additif et alpha rendent-ils comme dans Unity (le jeu a du bloom et un étalonnage de couleurs : les additifs peuvent saturer) ?
-3. Taille : comparer la traînée au corps de Briar.
-
----
-
-## 4. Correspondance LoL (`VfxEmitterDefinitionData`) → Unity Particle System
-
-| LoL | Unity | Remarque |
+| Quoi | Où | Versionné |
 |---|---|---|
-| `isSingleParticle: true` + `rate` | Emission : 1 rafale (burst) de 1 particule à t=0, `rateOverTime` = 0 | |
-| `lifetime` (émetteur) | `main.duration` | absent = émetteur infini (boucle) |
-| `particleLifetime` | `main.startLifetime` | |
-| `particleLinger` | temps où l'émetteur reste vivant après la fin ; ignoré (sauf durée du prefab) | |
-| `birthScale0` / `scale0` (×0,01) | `startSize3D` / `sizeOverLifetime` | taille d'un quad LoL = 2 × scale (rayon) 🔶 |
-| `birthColor` / `Color` (dynamics `times`/`values`) | `startColor` / `colorOverLifetime` (dégradé) | temps normalisés 0-1 sur la vie de la particule |
-| `blendMode: 1` | Transparent, Blending **Alpha** | |
-| `blendMode: 4` | Transparent, Blending **Additive** | |
-| `blendMode` 0/2/3/5 | opaque / prémultiplié / écran / soustractif 🔶 | à confirmer au cas par cas |
-| `texture` | `_BaseMap` (PNG à côté du `.tex`) | |
-| `texDiv: {c, l}` | Texture Sheet Animation (colonnes, lignes) | + `frameRate`/`startFrame` |
-| `texAddressModeBase: 3` | Wrap Mode **Clamp** 🔶 (sinon Repeat) | |
-| `birthUVOffset`, `particleUVScrollRate` | défilement d’UV : **non géré par URP Particles/Unlit** (ni par `Dew/Dew Particles Unlit`) : ils ignorent `_BaseMap_ST` ✅. On fait défiler les **UV d’une copie du maillage** (`BriarFxUvScroll`, Unity) ; le mod fera de même en jeu | essentiel pour les traînées d'arme |
-| `primitive: VfxPrimitiveMesh` (`.scb`) | Renderer en mode **Mesh** avec le maillage converti | les `.scb` doivent être fournis |
-| `erosionMapName` (dissolution) | non géré : approché par un fondu d'alpha | |
-| `textureMult` (2e texture multipliée) | non géré par Particles/Unlit : approché | |
-| `disableBackfaceCull: true` | Render Face = Both | |
-| `particleIsLocalOrientation` | `renderMode` Mesh, alignement **Local** | |
-| `birthRotation0` (degrés, XYZ) | `startRotation3D` (radians dans l'API) | repère LoL : X inversé par rapport à Unity 🔶 |
-| `pass` | `renderer.sortingFudge` / ordre de tri | ordre de dessin dans le système |
-| `importance` | ignoré (niveau de détail LoL) | |
+| Définitions LoL des effets (ritobin, texte) | `assets-source/briar/data/characters/briar/skins/skin0.py` (60 000 lignes, `VfxSystemDefinitionData`) | non |
+| Textures (`.png`, converties du `.tex`) et maillages (`.scb`) | `assets-source/briar/assets/characters/briar/skins/base/particles/` (186 png, 208 scb, dont des textures d'autres champions : `aatrox_…`, `akali_…`) | non |
+| Convertisseur LoL → 1er jet de fiche | `tools/LolVfx/Program.cs` (.NET 10) | oui |
+| Fiches d'effets | `docs/vfx/<Effet>.md` ; modèle vide `docs/vfx/_TEMPLATE.md` ; index `docs/vfx/README.md` | oui |
+| Générateur Unity | `unity/BriarAssets/Assets/Editor/BriarVfxBuild.cs` | oui |
+| Contrôle de non-régression | `unity/BriarAssets/Assets/Editor/BriarVfxCheck.cs` | oui |
+| Scripts de prévisualisation | `unity/BriarAssets/Assets/BriarVfxRuntime/BriarFxUvScroll.cs`, `BriarVfxPreview.cs` | oui |
+| Sorties Unity (textures copiées, matériaux, maillages, prefabs, scène) | `unity/BriarAssets/Assets/Briar/VFX/` (`Textures/`, `Generated/`, `Prefabs/`, `Bundle/`, `VFX_Preview.unity`) | non |
+| Captures | `docs/vfx/previews/FX_<animation>.png` (4 instants côte à côte) | non |
+| Script de build | `tools/build-vfx.ps1` (+ `build-vfx.cmd`) | oui |
+| Bundle | `mods/Briar/assets/briar_vfx.bundle` | non |
+| Code du mod | `mods/Briar/BriarVfx.cs` (+ appels dans `BriarRegistry.cs`, `BriarAttack.cs`, commandes dans `BriarModBehaviour.cs`) | oui |
 
-Repère : LoL est en main gauche (X inversé) ; la conversion glb a déjà retourné le modèle. Les maillages `.scb` et les positions d’effets subissent la même inversion de X. ✅ Les maillages de traînée sont modélisés vers l’avant (+Z) comme le modèle, mais LoL leur applique une rotation Y de -180° : en Unity cela les met derrière Briar, donc le générateur ajoute 180° (`MeshYawFix`, vérifié sur les captures le 2026-12-13).
+Origine des données LoL : fournies par l'utilisateur (fichiers du client LoL : `.bin` → texte `.py` via **ritobin**, `.tex` → `.png`, `.scb` tels quels). Le fichier d'événements d'animation (`animations/skin0.bin`, qui dit à quelle frame chaque effet part) **n'est pas fourni** : le moment de déclenchement se cale à l'œil.
 
 ---
 
-## 5. Fichiers clés
+## 3. Procédure complète (telle qu'elle a été faite pour les auto-attaques)
 
-- `decompiled/Dew.Core/DewEffect.cs` : lecture, pool, réseau (`PlayNetworked`, `HandleEffectMessage`), qualité (`BakeQualityScaling`).
-- `decompiled/Dew.Core/AbilityInstance.cs` l.53-57, 259, 548 : `startEffect`/`endEffect`.
-- `decompiled/Dew.Core/MeleeAttackInstance.cs` : attaque de mêlée, `fxHitMain`/`fxHitSub`, mise à l'échelle par la portée.
+### Étape 1 : trouver l'effet LoL
+- Lister les systèmes d'effets de Briar :
+  ```bash
+  grep -o 'particleName: string = "Briar_Base_[^"]*"' assets-source/briar/data/characters/briar/skins/skin0.py | sort -u
+  ```
+  Nommage : `Briar_Base_<Sort>_<Rôle>` : `BA` = attaque de base, `Q/W/E/R` = sorts, `_Tar` = sur la cible, `_Tell` = indicateur/annonce, `_Swipe`/`_Trail` = traînée, `_Hit`/`_Impact` = impact, `_Mis`/`_Proj` = projectile, `_Cas` = lanceur.
+- Le `ResourceResolver` (fin du fichier, `"Characters/Briar/Skins/Skin0/Resources" = ResourceResolver`) associe les noms utilisés par le code de LoL aux systèmes : ex. `"Briar_Q_Tar" = ".../Briar_Base_Q_Tar"`, `"Briar_Q_Tell"`, `"Briar_BA_Swipe_01"`. C'est la liste des effets réellement joués par un sort.
+- Regarder un système : `grep -n 'Particles/Briar_Base_Q_Tar" = VfxSystemDefinitionData' skin0.py` puis lire le bloc (`complexEmitterDefinitionData` = liste des émetteurs).
+- Associer chaque effet à **ce que le mod joue** : l'animation (`mods/Briar/BriarAnimations.cs`, ex. `Attack1_AB`, `Spell1_MidExit`) et le moment (lancement, impact, sur la cible…).
+- 🛑 **Montrer à l'utilisateur** la liste des effets retenus et leur rôle avant d'aller plus loin (§10).
+
+### Étape 2 : premier jet de fiche
+```powershell
+dotnet run --project tools/LolVfx -- assets-source/briar/data/characters/briar/skins/skin0.py Q_Tar Q_Tell
+```
+- Accepte le nom complet (`Briar_Base_Q_Tar`) ou court (`Q_Tar`). Écrit `docs/vfx/Briar_Base_Q_Tar.md` ; n'écrase jamais une fiche existante sans `--force`. `--out <dossier>` pour écrire ailleurs (ex. pour comparer).
+- La fiche contient : tableau des émetteurs, bloc `vfx` converti en unités Unity, et des lignes `# TODO …` pour ce que le générateur ne sait pas encore faire (primitives `Trail`/`Ray`/`AttachedMesh`, décalques au sol `isGroundLayer`, `texDiv < 1`).
+
+### Étape 3 : compléter la fiche à la main (en suivant `docs/vfx/_TEMPLATE.md`)
+- En-tête : `attach` (`caster` / `target`), `anims` (animation(s) du mod liées), `scale` (1 au départ ; les effets validés sont à 1.25).
+- Résumé (ce qu'on doit voir, quand, où), notes de conversion, et une ligne « Version initiale » dans l'historique.
+- Traiter chaque `# TODO` : soit adapter (ex. décalque au sol → `facing: local` + `rotation: 90 0 0`), soit étendre le générateur (§6.4), soit l'accepter comme approximation et l'écrire dans les notes.
+- Mettre à jour le tableau de `docs/vfx/README.md`.
+
+### Étape 4 : générer (prefabs, scène, captures, bundle)
+**Le projet doit être fermé dans l'éditeur Unity** (sinon le script refuse : verrou `Temp/UnityLockfile`) ; **Unity Hub ouvert** (licence en batchmode).
+```powershell
+.\tools\build-vfx.cmd
+```
+= `Unity.exe -batchmode -projectPath unity/BriarAssets -executeMethod BriarVfxBuild.BatchGenerate -logFile unity/BriarAssets/Logs/build-vfx.log` (1 à 3 min, **sans `-nographics`** : les captures ont besoin du GPU). Enchaîne : `Generate` (prefabs) → `BuildScene` → `CheckScene` → `Capture` → `BuildBundle`.
+
+Vérifier dans la sortie :
+- `[BriarVfx] N prefab(s) generated: …` (le nouvel effet est dans la liste) ;
+- `scene check OK` ;
+- aucune ligne `missing texture`, `missing mesh`, `unknown key` ;
+- `capture: …\docs\vfx\previews\FX_<groupe>.png` ;
+- `bundle built: …briar_vfx.bundle (… KB), N assets, … UV-scroll emitters` ;
+- `VFX OK`. En cas d'échec : log complet `unity/BriarAssets/Logs/build-vfx.log` (chercher `error CS`, `Exception`, `[BriarVfx] FAILED`).
+
+### Étape 5 : contrôle visuel des captures (par Claude)
+Ouvrir `docs/vfx/previews/FX_<groupe>.png` (outil Read : c'est une image) : 4 instants (t = 0,05 / 0,12 / 0,22 / 0,35 s, étirés si l'effet dure plus de 0,5 s), vue de côté, Briar à gauche face à +Z (bâtonnet jaune = avant), cible à 1,2 m. Vérifier : effet visible, du bon côté, taille plausible, pas de carré opaque, rien de rose. Corriger les erreurs évidentes avant de déranger l'utilisateur.
+
+### Étape 6 : revue par l'utilisateur dans Unity (§9) 🛑
+L'utilisateur ouvre la scène (§7), donne ses retours ; on modifie la fiche, on régénère, jusqu'à ce qu'il dise **« validé »**.
+
+### Étape 7 : brancher dans le mod (§8), déployer, tester en jeu
+```powershell
+.\tools\deploy.cmd -Mod Briar -Build
+```
+(copie la DLL, `about/` et `assets/` : `briar.bundle` + `briar_vfx.bundle`). En jeu, console (touche `) : `briar_fx_list`, puis `briar_fx_play <Effet>` (test isolé), puis le sort lui-même. Lire le log :
+```powershell
+.\tools\log.cmd -Extra 'VFX|FX '
+```
+Attendu : `VFX bundle loaded: N prefabs (…), … shader 'Universal Render Pipeline/Particles/Unlit' supported=True`, puis les lignes `FX …` des déclenchements. 🛑 Retours de l'utilisateur en jeu → fiche → régénérer → redéployer.
+
+### Étape 8 : clôturer
+Fiche : statut et historique à jour ; `docs/vfx/README.md` : ligne ✅ ; commit (fiches + code, jamais les sorties) ; proposer le merge.
+
+---
+
+## 4. Correspondance LoL (`VfxEmitterDefinitionData`) → fiche → Unity Particle System
+
+Conversions générales : **distances ×0,01** (cm → m) · **X inversé** (positions, vitesses, décalages) · temps en **secondes** inchangés · couleurs RGBA **0-1 recopiées telles quelles** · angles en **degrés** dans la fiche, radians dans l'API Unity · courbes LoL `times`/`values` (temps normalisé 0-1 sur la vie de la particule) → courbes Unity aux tangentes linéaires.
+
+| Champ LoL | Clé de fiche | Réglage Unity (fait par `BriarVfxBuild.BuildEmitter`) |
+|---|---|---|
+| `emitterName` | `emitter: <nom>` | nom du GameObject enfant (1 émetteur = 1 Particle System) |
+| `primitive: VfxPrimitiveMesh` (`mMesh.mSimpleMeshName` = `.scb`) | `shape: mesh <nom>` | Renderer **Mesh** ; maillage lu du `.scb` (sommets ×0,01, X inversé, ordre des triangles inversé, `v` → `1-v`) |
+| `isDirectionOriented: true` | `shape: stretched` | Renderer **Stretched Billboard** ; LoL X = longueur → Unity Y (largeur/longueur échangées) |
+| autre primitive (`CameraQuad`, `ArbitraryQuad`) | `shape: quad` | Renderer **Billboard** |
+| `VfxPrimitiveArbitraryTrail`, `CameraTrail`, `Ray`, `AttachedMesh`, `PlanarProjection` | `# TODO` | **non géré** : dessiné comme quad/étiré ; à étendre (§6.4) si l'effet en dépend |
+| `texture` (`.tex`) | `texture: <nom du png sans extension, minuscules>` | `_BaseMap` ; import sRGB, alpha = transparence, mipmaps, compression HQ |
+| `blendMode` 1 (ou 0) / 4 | `blend: alpha` / `additive` | `_Blend` 0 (SrcAlpha, OneMinusSrcAlpha) / 2 (SrcAlpha, One) |
+| `blendMode` 2 / 3 / 5 | `premultiplied` / `screen` / `subtract` | ⚠️ le générateur les traite comme **alpha** (pas encore rencontrés) |
+| `pass` | `order` | ordre de dessin : `renderQueue = 3000 + rang` (rang des valeurs `order` distinctes de l'effet, triées) |
+| `lifetime` (option) | `emitterDuration` | `main.duration = max(emitterDuration, vie max, 0,05)` |
+| `timeBeforeFirstEmission` | `delay` | `main.startDelay` (s) |
+| `isSingleParticle: true` + `rate` | `burst: N` | Emission : **rafale** de N à t=0, `rateOverTime = 0` |
+| `rate` (sans single) | `rate: N` | `rateOverTime` (particules/s) |
+| `rate` → `probabilityTables` | `countRandom: a..b` | rafale de `N×a` à `N×b` |
+| `particleLifetime` (+ tables) | `lifetime`, `lifetimeRandom: a..b` | `startLifetime` (constante ou min..max) |
+| `particleLinger` | `linger` | info seulement (temps de maintien LoL) |
+| `birthScale0` (+ `isUniformScale`) | `size: x y z` | `startSize3D` ; **quads : ×0,01×2** 🔶 (LoL donne un demi-côté) ; **maillages : multiplicateur** tel quel ; `sizeRandom: x=a..b y=…` |
+| `scale0` (courbe) | `sizeCurve: t=x y z \| …` | Size over Lifetime, axes séparés |
+| `birthColor` (+ tables) | `color: r g b a`, `colorRandom: a=a..b` | `startColor` (dégradé min..max d'alpha si aléa) |
+| `Color` (courbe) | `colorCurve: t=r g b a \| …` | Color over Lifetime (**8 clés max**, limite Unity : au-delà, tronqué) |
+| `particleIsLocalOrientation` / maillage | `facing: local` | alignement **Local**, simulation **Local** |
+| `isDirectionOriented` | `facing: velocity` | (avec `stretched`) |
+| défaut | `facing: camera` | alignement **View**, simulation **World** |
+| `birthRotation0` (+ tables) | `rotation: x y z`, `rotationRandom` | maillage : `startRotation3D` = (x, **-(y+180)**, -z) ; quad : rotation 2D = x ; aléa → 0..360° |
+| `birthRotationalVelocity0` | `spin` | Rotation over Lifetime Z = max(\|composantes\|) °/s |
+| `birthVelocity` ×0,01 | `velocity`, `velocityRandom` | Velocity over Lifetime (local, X inversé) ; si `spawn … radial` : `startSpeed` = norme, vers l'extérieur |
+| `birthDrag` | `drag` | Limit Velocity over Lifetime, `drag` = max des composantes |
+| `worldAcceleration` ×0,01 | `acceleration` | ⚠️ **non appliqué** (info) |
+| `EmitterPosition` ×0,01 | `offset` | position locale du GameObject (X inversé) |
+| `SpawnShape` `VfxShapeSphere`/`VfxShapeCylinder` (`radius` ×0,01, `flags 1` = radial) | `spawn: sphere r [radial]` / `cylinder r [radial]` | Shape : Sphere / Circle couché (rotation X -90) |
+| `texDiv: {c, l}` (≥ 1) + `numFrames` + `isRandomStartFrame` | `flipbook: c l frames=n [random]` | Texture Sheet Animation : c×l cases, **image fixe par particule** (`frameOverTime` 0), départ aléatoire si `random` ; ⚠️ l'animation par `frameRate` n'est pas gérée |
+| `texDiv` **< 1** (ex. `{0.5, 1}`) | `# TODO` | ❓ pas un flipbook (accompagne un défilement d'UV) : à interpréter à l'œil (`uvScale`) |
+| `birthUVOffset` | `uvOffset: u v` | `BriarFxUvScroll` (Unity) / `FxUvScroll` (mod) : défilement des **UV du maillage** |
+| `particleUVScrollRate` (courbe) ou `birthUvScrollRate` (constante) | `uvScroll: t=u v \| …` | idem (UV/s sur la vie) ; ⚠️ **maillages seulement** (un quad n'a pas de maillage copiable) |
+| `uvScale` | `uvScale: u v` | idem (répétition) |
+| `TextureFlipV` | `flipV: true` | idem |
+| `texAddressModeBase: 3` | `wrap: clamp` | texture en Clamp (sinon Repeat) |
+| `disableBackfaceCull: true` | `doubleSided: true` | `_Cull` 0 |
+| `alphaErosionDefinition` (`erosionMapName`, courbe) | `erosion: <tex> curve …` | ⚠️ info : **non reproduit** ; on approche la dissolution par la courbe d'alpha (`colorCurve`) |
+| `textureMult` | `textureMult: <tex>` | les deux PNG sont **multipliés en une texture** au build |
+
+**Champs LoL ignorés** (présents dans les effets de Briar, à considérer si un effet en dépend) : `isGroundLayer` (décalque au sol, signalé `# TODO`), `rotation0`, `uvRotation`, `particleColorTexture` (dégradé de couleur en texture), `colorLookUpTypeY`, `TextureFlipU`, `uvScrollClamp`, `softParticleParams`, `depthBiasFactors`, `distortionDefinition`, `childParticleSetDefinition` (sous-émetteurs), `birthOrbitalVelocity`, `birthAcceleration`, `emitterUvScrollRate`, `birthFrameRate`, `paletteDefinition`, `directionVelocityScale` ; sans effet visuel notable : `bindWeight`, `importance`, `miscRenderFlags`, `alphaRef`, `emitterLinger`, `useNavmeshMask`.
+
+---
+
+## 5. Shaders et matériaux
+
+| Choix | Pourquoi |
+|---|---|
+| **URP `Particles/Unlit`**, Surface **Transparent** | même shader que le jeu (`Dew/Dew Particles Unlit` en est une copie) ; s'affiche en jeu depuis le bundle ✅ ; unlit comme les effets LoL (aucune lumière). |
+| Fusion **Alpha** ou **Additive** seulement | ce sont les 2 modes LoL rencontrés (`blendMode` 1 et 4). |
+| `ZWrite` 0, `_Cull` 2 (ou 0 si `doubleSided`) | particules transparentes classiques. |
+| `renderQueue` = 3000 + rang de `order` | reproduit l'ordre de dessin LoL (`pass`) à l'intérieur d'un effet. |
+| `_BaseColor` blanc, couleur dans les particules | `startColor`/`colorOverLifetime` portent la couleur, comme LoL. |
+| 1 matériau par émetteur (`Generated/Materials/<Effet>_<Émetteur>.mat`) | réglages indépendants. |
+| Défilement d'UV **par copie du maillage**, pas par `_BaseMap_ST` | ✅ *Particles/Unlit* (et `Dew/Dew Particles Unlit`) **ignorent** le décalage/la répétition du matériau. |
+| Scène de prévisualisation : sol, cible et repère en URP *Lit* simple | décor seulement, jamais dans le bundle. |
+
+---
+
+## 6. Le générateur Unity (`Assets/Editor/BriarVfxBuild.cs`)
+
+### 6.1 Entrées / sorties
+- Lit **toutes les fiches** `docs/vfx/*.md` (sauf celles qui commencent par `_`, ex. `_TEMPLATE.md`), uniquement leur bloc ```` ```vfx ````.
+- Fichiers LoL : cherchés d'abord dans `assets-source/briar/assets/characters/briar/skins/base/particles/`, puis **n'importe où sous `assets-source/`** (log `found outside…`).
+- Écrit sous `Assets/Briar/VFX/` : `Textures/` (PNG copiés), `Generated/Materials`, `Generated/Meshes` (`.scb` convertis), `Generated/<a>_x_<b>.png` (textures multipliées), `Prefabs/<Effet>.prefab`, `VFX_Preview.unity`, `Bundle/` (copies pour le bundle + `briar_vfx_uv.txt` + `briar_vfx_manifest.txt`).
+
+### 6.2 Lecture d'une fiche (`Sheet.Load`)
+Ligne par ligne dans le bloc : `clé: valeur` ; `#` en début de ligne ou ` #` dans la valeur = commentaire ; une ligne `emitter: <nom>` ouvre un émetteur, les lignes **indentées** qui suivent sont ses clés. En-tête reconnu : `effect`, `attach`, `anims`, `scale`. Les clés d'émetteur reconnues sont dans `BriarVfxBuild.EmitterKeys` ; une clé inconnue produit un **avertissement** `unknown key '…' ignored` (rien n'est ignoré en silence).
+Formats : nombres avec un point ; vecteurs séparés par des espaces ; courbes `t=a b c | t=a b c` ; aléas `x=0.3..1 y=0.7..1` (ou `0.5..1.5` sans axe).
+
+### 6.3 Lancer
+- Tout (fiches → prefabs → scène → contrôle → captures → bundle), Unity **fermé** : `.\tools\build-vfx.cmd`.
+- Depuis l'éditeur ouvert : menu **Briar → VFX → Generate (prefabs + scene)** (prefabs + scène, sans captures ni bundle) ; **Briar → VFX → Build bundle** ; **Briar → VFX → Signature (regression check)**.
+- Contrôle de non-régression (après toute modification du générateur) :
+  ```powershell
+  & 'C:\Program Files\Unity\Hub\Editor\6000.0.77f1\Editor\Unity.exe' -batchmode -quit -nographics -projectPath unity\BriarAssets -executeMethod BriarVfxCheck.Signature -logFile unity\BriarAssets\Logs\sig.log
+  ```
+  → `unity/BriarAssets/Logs/vfx-signature.txt` (tous les réglages de tous les prefabs, sans les identifiants aléatoires). Faire une signature **avant** (après un `build-vfx` avec l'ancien code) et **après** : fichiers identiques = rendu identique (comparer avec `Get-FileHash`). Fait le 2026-12-13 : identique.
+
+### 6.4 Étendre le générateur (nouveau module ou nouvelle clé)
+1. Ajouter la clé à `EmitterKeys` (ou `HeaderKeys`).
+2. La traiter dans `BuildEmitter` (un bloc par module Unity : `main`, `emission`, `shape`, `velocityOverLifetime`, `sizeOverLifetime`, `colorOverLifetime`, `textureSheetAnimation`, renderer, matériau). Utiliser les aides `F` (nombre), `Fs` (vecteur), `Curve` (courbe), `Ranges` (aléas), `Rand`, `AxisCurve`.
+3. Si la valeur vient de LoL : la produire dans `tools/LolVfx/Program.cs` (`Sheet.Write`) avec la même conversion d'unités, et documenter la ligne au §4.
+4. Une clé **absente** d'une fiche ne doit rien changer : les effets validés restent identiques → vérifier avec la signature (§6.3).
+5. Si le comportement a besoin d'un script à l'exécution (comme le défilement d'UV) : script Unity dans `Assets/BriarVfxRuntime/` pour la prévisualisation **et** équivalent dans le mod (un bundle ne peut pas référencer un script du projet, §8.1), avec les réglages exportés dans un `.txt` du bundle (modèle : `briar_vfx_uv.txt`).
+Exemples à prévoir : traînées LoL (`VfxPrimitiveArbitraryTrail`) → module **Trails** de Unity ou `TrailRenderer` ; `Ray` → Line Renderer ou quad étiré entre deux points ; décalque au sol → `facing: local` + rotation ; flipbook animé → `textureSheetAnimation.frameOverTime`.
+
+---
+
+## 7. La scène de prévisualisation (`Assets/Briar/VFX/VFX_Preview.unity`)
+
+### 7.1 Contenu (régénérée à chaque build, ne pas la modifier à la main)
+- Une **station par animation** du mod (champ `anims` des fiches) : Briar (vrai modèle, ou capsule de 1,6 m si absent) à l'origine face à **+Z** (bâtonnet jaune = avant), une **cible** (capsule bleue) à 1,2 m devant, et **tous** les effets de cette animation : `attach: caster` sur Briar, `attach: target` sur la cible à 0,9 m de haut, tourné vers Briar. Un effet **sans** `anims` a sa propre station, nommée d'après l'effet.
+- Le script `BriarVfxPreview` rejoue tout toutes les 2 s.
+- **Ajouter un effet** = créer sa fiche (avec `attach` et `anims`) puis régénérer : il apparaît dans la station de son animation. Pour qu'un nouveau type de placement (sol, projectile…) apparaisse correctement, l'ajouter dans `BuildScene` (`if (s.attach == …)`) et dans le mod (§8).
+
+### 7.2 Regarder les effets dans Unity (pas à pas, pour débutant)
+1. **Ouvrir le projet** : Unity Hub → onglet *Projects* → `BriarAssets` (s'il n'y est pas : *Add* → *Add project from disk* → `C:\Dev\SoD-Modding\unity\BriarAssets`). Vérifier que la version affichée est **6000.0.77f1**.
+2. **Ouvrir la scène** : en bas, fenêtre *Project* → dossier `Assets` → `Briar` → `VFX` → double-clic sur **`VFX_Preview`**.
+3. **Lancer** : bouton ▶ (*Play*) en haut au centre. La vue *Game* montre les stations côte à côte ; les effets se rejouent toutes les 2 s.
+4. **Touches** (cliquer d'abord dans la vue *Game*) : **Espace** = ralenti ×0,25, **R** = rejouer maintenant, **P** = pause.
+5. **Tourner autour** : passer à l'onglet *Scene* (le jeu continue) : clic droit maintenu + souris pour regarder, **W A S D** pour avancer ; **Alt + clic gauche** pour orbiter ; molette pour zoomer ; sélectionner un objet dans *Hierarchy* puis **F** pour le cadrer.
+6. **Inspecter un émetteur** : dans *Hierarchy*, déplier `FX <animation>` → l'effet → un émetteur ; l'*Inspector* (à droite) affiche son Particle System. Les modifications faites ici sont **perdues** au prochain build : décrire plutôt le changement voulu (§9).
+7. **Arrêter** : bouton ▶ à nouveau. **Fermer Unity** avant que Claude relance `build-vfx` (ou, Unity ouvert, utiliser le menu *Briar → VFX → Generate* après la mise à jour de la fiche, puis réouvrir la scène).
+
+---
+
+## 8. Intégration dans le mod (`mods/Briar/BriarVfx.cs`)
+
+### 8.1 Bundle et chargement
+- `BuildBundle` copie chaque prefab **sans** `BriarFxUvScroll` (script du projet Unity : le jeu ne peut pas le résoudre ; un MonoBehaviour du mod ne peut pas non plus être référencé par un bundle, car l'assembly du mod change de nom à chaque chargement) et exporte :
+  - `briar_vfx_uv.txt` : `prefab|émetteur|offU offV|scaleU scaleV|flipV|vie|t=u v;…` (défilement d'UV) ;
+  - `briar_vfx_manifest.txt` : `effet|attach|anim anim…`.
+- `BriarVfx.Load` (dans `BriarModBehaviour.Awake`) charge le bundle, les prefabs, ces deux fichiers et mémorise les shaders. Au rechargement du mod, une copie précédente du bundle est libérée d'abord.
+
+### 8.2 API à utiliser pour un nouvel effet
+| Fonction | Quand | Réseau |
+|---|---|---|
+| `BriarVfx.Play(effet, position, rotation, parent)` | depuis du code qui tourne **sur toutes les machines** (ex. `OnCreate` d'une `AbilityInstance` : l'instance est répliquée) | local ; détruit quand sa plus longue particule est finie (≥ 2,5 s) |
+| `BriarVfx.AddNetworkedEffect(emplacement, effet, attachToEntity)` | **à l'enregistrement** (`BriarRegistry`), dans un emplacement d'effet du prefab cloné (`startEffect`, `endEffect`, `fxHitMain`, `chompHitEffect`…) | gratuit : quand le serveur joue l'emplacement (`FxPlayNetworked`), chaque client joue notre effet ; `attachToEntity: true` ajoute `FxAttachToEntity` (Center) pour qu'il se pose sur l'entité visée |
+| `BriarVfx.StripVisuals(emplacement)` | à l'enregistrement, pour couper les visuels du sort cloné (particules, rendus, lumières) en gardant son, secousse et chemin réseau | — |
+| `BriarVfx.Effects`, `BriarVfx.Attach(effet)` | savoir ce que contient le bundle (manifeste) | — |
+
+Modèle réel (auto-attaques) :
+- **Impact** (`BriarRegistry.CreateBasicAttack` → `BriarVfx.ReplaceAttackVisuals(inst, "Briar_Base_Basic_Attack_Hit_01")`) : `StripVisuals` sur les effets de Vesper, puis `AddNetworkedEffect(fxHitMain/fxHitSub, impact, true)`. Le serveur joue `fxHitMain` sur la cible → tous les joueurs voient l'impact sur la cible.
+- **Traînée** (`Ai_Briar_Attack.OnCreate` → `BriarVfx.PlayAttack`) : `Play(traînée, Briar)` en local sur chaque machine ; la variante dépend du dernier clip joué par l'animateur de Briar (patch de `EntityAnimation.UserCode_RpcPlayAbilityAnimation…`, qui tourne partout). Sans cible, l'impact est joué en local 1,2 m devant.
+- **Pour un sort** (ex. Q `Ai_Briar_Q`, clone de Chomp) : effets sur Briar au lancement → `Play` dans `Ai_Briar_Q.OnCreate` (avant le `if (!isServer) return;`) ; effet sur la cible à l'impact → `AddNetworkedEffect(ai.chompHitEffect, "Briar_Base_Q_Tar", true)` + `StripVisuals(ai.chompHitEffect)` dans `BriarRegistry.CreateQ` (le code serveur appelle déjà `FxPlayNetworked(chompHitEffect, target)`).
+
+### 8.3 Commandes console (touche `, Developer Mode)
+| Commande | Effet |
+|---|---|
+| `briar_fx_list` | liste les effets du bundle (nom, attach, animations) |
+| `briar_fx_play <Effet>` | joue un effet sur votre héros (`caster`) ou 1,2 m devant (`target`) ; en partie |
+| `briar_fx` | joue les 3 FX d'attaque l'un après l'autre |
+| `briar_fx_shader` | bascule les matériaux entre le shader du bundle et `Dew/Dew Particles Unlit` |
+
+---
+
+## 9. La boucle de revue (règle de travail avec l'utilisateur)
+1. Claude génère et contrôle les captures (§3 étape 5).
+2. L'utilisateur regarde dans Unity (§7.2) et donne ses retours **avec ses mots** (« trop grand », « ça part derrière elle », « plus rouge », « trop lent »…).
+3. Claude **traduit** chaque retour en valeurs dans le bloc `vfx` de la fiche, **ajoute une ligne à l'historique** (date, demande entre guillemets, changement), régénère, revérifie les captures, et redemande.
+4. **Rien ne va dans le mod (ni bundle déployé, ni branchement) avant que l'utilisateur dise « validé ».** Après le test en jeu, même boucle (ex. `scale: 1.25` est venu d'un retour en jeu).
+5. On ne modifie jamais les prefabs ou la scène à la main : tout passe par la fiche.
+
+Traductions fréquentes : taille → `scale` (tout l'effet) ou `size` (un émetteur) ; durée/vitesse → `lifetime` + courbes ; couleur → `color`/`colorCurve` ; ordre de superposition → `order` ; moment → `delay` ; position → `offset` ; côté/orientation → `rotation`.
+
+---
+
+## 10. CRÉER UN NOUVEL EFFET (checklist)
+
+À suivre à chaque demande du type « crée l'effet du Q de Briar ». 🛑 = s'arrêter et attendre l'utilisateur.
+
+1. **Lire** ce guide (§3, §4, §8) et une fiche d'exemple proche (maillage qui défile : `BA_Swipe_01` ; quads/étincelles : `Basic_Attack_Hit_01`).
+2. **Identifier le sort côté mod** : classes (`St_`/`Ai_` dans `mods/Briar/`, ex. `BriarQ.cs`), animation(s) jouée(s) (`BriarAnimations.cs` : table `Pick` + `FixedDuration`), moments (lancement = `OnCreate` de l'`Ai_`, qui tourne partout ; impact = code serveur, ex. `Ai_Briar_Q.OnFinish`), emplacements d'effets du prefab cloné (champs `GameObject` de l'`Ai_` : `startEffect`, `endEffect`, `fxHit*`, ou propres au sort comme `chompHitEffect` ; leur liste est dans la classe d'origine sous `decompiled/Dew.Contents/`).
+3. **Chercher les effets LoL** (§3 étape 1 : `particleName`, `ResourceResolver`) et associer chacun à un moment du sort. 🛑 **Montrer la liste** (effet → rôle → moment → `attach`) et attendre l'accord.
+4. **Premier jet** : `dotnet run --project tools/LolVfx -- <skin0.py> <Effet>...`.
+5. **Compléter les fiches** d'après `docs/vfx/_TEMPLATE.md` (en-tête, résumé, notes, historique) ; traiter chaque `# TODO` (adapter, étendre le générateur §6.4 + signature §6.3, ou noter l'approximation) ; mettre à jour `docs/vfx/README.md`.
+6. **Générer** (Unity fermé) : `.\tools\build-vfx.cmd` ; vérifier la sortie (§3 étape 4).
+7. **Contrôler les captures** `docs/vfx/previews/FX_<groupe>.png` et corriger les erreurs évidentes.
+8. 🛑 **Revue dans Unity** : donner à l'utilisateur les instructions §7.2 et la station à regarder ; appliquer ses retours (§9) jusqu'à **« validé »**.
+9. **Brancher dans le mod** (§8.2) : `Play` et/ou `AddNetworkedEffect` + `StripVisuals` ; `.\tools\deploy.cmd -Mod Briar -Build`.
+10. 🛑 **Test en jeu** par l'utilisateur : `briar_fx_list`, `briar_fx_play <Effet>`, puis le vrai sort (solo ; co-op si possible) ; lire le log (`.\tools\log.cmd -Extra 'VFX|FX '`) ; boucle de retours jusqu'à **« validé »**.
+11. **Clôturer** : statut ✅ et historique dans la fiche et `README.md` ; nouveaux pièges dans le §11 ; commit + push sur la branche ; 🛑 **proposer** le merge (ne jamais merger sans accord).
+
+---
+
+## 11. Pièges rencontrés (et solutions)
+
+| Symptôme | Cause | Solution |
+|---|---|---|
+| Traînée immobile (« apparaît sans animation ») | *Particles/Unlit* ignore `_BaseMap_ST` (décalage/répétition du matériau) | défilement appliqué aux **UV d'une copie du maillage** (`BriarFxUvScroll` / `FxUvScroll`) |
+| Traînée derrière Briar | les maillages LoL sont tournés de -180° en Y | `MeshYawFix = 180` dans le générateur |
+| Impact joué sur Briar au lieu de la cible | l'effet n'est placé sur l'entité que par un `IAttachableToEntity` ; ceux de Vesper étaient sur des enfants coupés | `AddNetworkedEffect(…, attachToEntity: true)` ajoute `FxAttachToEntity` |
+| Impact en double, sur Briar | `playOnAwake` : l'effet partait dès que l'instance d'attaque s'activait | `playOnAwake = false` + `Stop` sur les effets rangés dans un prefab du jeu (fait par `AddNetworkedEffect`) |
+| Effets trop petits en jeu (gros monstres) | lisibilité | `scale: 1.25` dans les fiches |
+| Corps invisible (ombre seule) | shader URP *Lit* d'un bundle (corps) | sans objet pour les particules : URP *Particles/Unlit* s'affiche ✅ ; sinon `briar_fx_shader` |
+| Matériau rose | shader introuvable/non compilé | vérifier que l'URP du projet est actif (pipeline asset assigné par `BriarBuild.EnsureUrp`) ; `CheckScene` refuse un shader non supporté |
+| Carré opaque autour d'une particule | alpha mal importé | import `alphaIsTransparency`, `alphaSource = FromInput` (fait par `ConfigureTexture`) ; vérifier `blend` |
+| `missing texture` / `missing mesh` | nom de fichier différent, ou texture d'un autre champion | nom = PNG en minuscules sans extension ; la recherche couvre tout `assets-source/` |
+| Couleurs sur plus de 8 clés | limite des dégradés Unity | le générateur garde les 8 premières clés : simplifier la courbe dans la fiche |
+| Flipbook qui n'anime pas | `frameOverTime` à 0 (image fixe par particule, comme les pointes des impacts) | étendre (§6.4) si l'effet doit vraiment s'animer |
+| `texDiv` < 1 | pas un flipbook | signalé `# TODO` par LolVfx ; interpréter à l'œil |
+| `build-vfx` : « Le projet est ouvert dans Unity » | verrou de l'éditeur | fermer Unity, ou utiliser le menu *Briar → VFX → Generate* dans l'éditeur |
+| `build-vfx` échoue sur une erreur de licence (`[Licensing::…]` en erreur dans `Logs/build-vfx.log`) | Unity en batchmode demande sa licence au client de licence de **Unity Hub** | ouvrir Unity Hub (connecté) puis relancer ; le projet, lui, doit rester fermé |
+| Pas de captures (`no GPU (-nographics)`) | Unity lancé sans GPU | `build-vfx.ps1` n'utilise pas `-nographics` ; ne pas l'ajouter |
+| Premier rendu des captures « sale » | 1re image du rendu hors écran | double rendu de chauffe dans `Capture` |
+| Unity recompile/réimporte longtemps au 1er lancement | import des paquets et textures | normal (1 à 3 min) ; relancer si le log s'arrête sur une erreur de compilation (`error CS` dans `Logs/build-vfx.log`) |
+| PowerShell refuse les scripts | politique d'exécution Windows | `tools\*.cmd` |
+| Le bundle refuse de se charger après rechargement du mod | même bundle déjà chargé par l'ancienne copie du mod | `BriarVfx.Load` libère d'abord l'ancienne copie |
+
+---
+
+## 12. Fichiers du jeu utiles
+- `decompiled/Dew.Core/DewEffect.cs` : lecture, pool, réseau (`PlayNetworked`, `HandleEffectMessage`), qualité.
+- `decompiled/Dew.Core/AbilityInstance.cs` (l.53-57, 259, 548) : `startEffect`/`endEffect`.
+- `decompiled/Dew.Core/MeleeAttackInstance.cs` : `fxHitMain`/`fxHitSub`, mise à l'échelle par la portée.
 - `decompiled/Dew.Core/Fx*.cs` : composants d'effets (`FxAttachToEntity`, `FxParticleSystem`, `FxMaterialProperty`…).
-- `references/Yone/src/YoneBasicAttackVfxReplication.cs` : un mod qui synchronise ses propres effets d'attaque par `NetworkMessage` (alternative au §2.2, plus lourde).
-- Données LoL : `assets-source/briar/data/characters/briar/skins/skin0.py` (définitions des effets du skin de base), `assets-source/briar/assets/characters/briar/skins/base/particles/*.png`.
-- Fiches par effet : `docs/vfx/<effet>.md` (source de vérité de chaque réglage).
+- `references/Yone/src/YoneBasicAttackVfxReplication.cs` : alternative plus lourde (effets synchronisés par `NetworkMessage`).

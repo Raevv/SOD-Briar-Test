@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace BriarMod
@@ -54,6 +55,21 @@ namespace BriarMod
             Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
             if (hero == null) { BriarLog.Warn("briar_fx: no hero (start a run first)"); return; }
             StartCoroutine(BriarVfx.PlayAll(hero));
+        }
+
+        [ConsoleCommand("Briar: lists the effects of the VFX bundle (name, attach, animations)", "briar_fx_list")]
+        private void FxListCommand()
+        {
+            BriarLog.Info($"{BriarVfx.Effects.Count} effect(s): " +
+                          string.Join("; ", BriarVfx.Effects.Select(e => $"{e.Key} ({e.Value.attach}{(e.Value.anims.Length > 0 ? ", " + string.Join(" ", e.Value.anims) : "")})")));
+        }
+
+        [ConsoleCommand("Briar: plays one effect of the VFX bundle on your hero (test), e.g. briar_fx_play Briar_Base_Q_Tar", "briar_fx_play")]
+        private void FxPlayCommand(string effect)
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null) { BriarLog.Warn("briar_fx_play: no hero (start a run first)"); return; }
+            BriarVfx.PlayOnHero(hero, effect);
         }
 
         [ConsoleCommand("Briar: switches the FX shader between the bundle's (URP) and the game's (Dew/Dew Particles Unlit)", "briar_fx_shader")]

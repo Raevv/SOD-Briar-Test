@@ -1,7 +1,16 @@
-// Briar's VFX (docs/vfx): bundle assets/briar_vfx.bundle, built by tools/build-vfx.ps1 from the validated sheets.
-// Step 8 of the VFX session: test only (console command briar_fx), not yet wired to the attacks.
+// Briar's VFX (docs/VFX_GUIDE.md, docs/vfx): bundle assets/briar_vfx.bundle, built by tools/build-vfx.ps1 from the sheets.
 //
-// - One FX per attack animation of the mod (BriarAnimations): trail on Briar + impact on the target.
+// Generic API, to wire any new effect (spell, frenzy...):
+//   - Play(effect, pos, rot, parent)        local, on this machine only (call it from code that runs everywhere,
+//                                           e.g. an AbilityInstance's OnCreate, or a ClientRpc of the game);
+//   - AddNetworkedEffect(slot, effect, ...)  puts the effect INSIDE an effect object of a game prefab (startEffect,
+//                                           endEffect, fxHitMain...): when the server plays that slot, every client
+//                                           plays it too (DewEffect, by path in the prefab);
+//   - StripVisuals(slot)                     turns off the cloned skill's own visuals (keeps sound, shake, network path);
+//   - Effects / Attach(effect)               what the bundle contains (manifest written by the generator).
+// Console: briar_fx_list, briar_fx_play <effect>, briar_fx (the 3 attack FX), briar_fx_shader.
+//
+// Auto-attacks (validated 2026-12-13): one FX per attack animation (BriarAnimations): trail on Briar + impact on the target.
 // - UV scrolling (LoL particleUVScrollRate) is done on a copy of each particle mesh (FxUvScroll), because the
 //   particle shaders ignore _BaseMap_ST; settings come from briar_vfx_uv.txt in the bundle.
 // - Shader: the bundle's materials use URP Particles/Unlit. If the game does not draw them, briar_fx_shader
@@ -33,6 +42,10 @@ namespace BriarMod
         private static readonly Dictionary<string, UvData> Uv = new Dictionary<string, UvData>(); // "prefab/emitter"
         private static readonly Dictionary<Material, Shader> BundleShaders = new Dictionary<Material, Shader>();
         public static bool UsingGameShader { get; private set; }
+
+        // From briar_vfx_manifest.txt: effect -> (attach "caster"/"target"/..., animations of the mod).
+        public static readonly Dictionary<string, (string attach, string[] anims)> Effects = new Dictionary<string, (string, string[])>();
+        public static string Attach(string effect) => Effects.TryGetValue(effect, out var e) ? e.attach : "caster";
 
         public class UvData
         {
@@ -69,6 +82,13 @@ namespace BriarMod
             foreach (GameObject go in _bundle.LoadAllAssets<GameObject>()) Prefabs[go.name] = go;
             TextAsset uv = _bundle.LoadAsset<TextAsset>("briar_vfx_uv");
             if (uv != null) ParseUv(uv.text);
+            TextAsset manifest = _bundle.LoadAsset<TextAsset>("briar_vfx_manifest");
+            if (manifest != null)
+                foreach (string line in manifest.text.Split('\n'))
+                {
+                    string[] p = line.Trim().Split('|');
+                    if (p.Length >= 2) Effects[p[0]] = (p[1], p.Length > 2 ? p[2].Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries) : new string[0]);
+                }
             foreach (Material m in Prefabs.Values.SelectMany(p => p.GetComponentsInChildren<Renderer>(true)).Select(r => r.sharedMaterial).Where(m => m != null).Distinct())
                 BundleShaders[m] = m.shader;
 
@@ -84,6 +104,7 @@ namespace BriarMod
             BundleShaders.Clear();
             Prefabs.Clear();
             Uv.Clear();
+            Effects.Clear();
             if (_bundle != null) _bundle.Unload(true);
             _bundle = null;
         }
@@ -137,16 +158,67 @@ namespace BriarMod
             BriarLog.Info($"FX {fx.anim}: trail={(trail != null)}, impact={(impact != null)}, hero at {t.position}, facing {t.forward}");
         }
 
-        private static GameObject Spawn(string name, Vector3 pos, Quaternion rot, Transform parent)
+        // Plays an effect locally (this machine only). Destroyed when its longest particle is over (at least 2.5 s).
+        public static GameObject Play(string name, Vector3 pos, Quaternion rot, Transform parent)
         {
             if (!Prefabs.TryGetValue(name, out GameObject prefab)) { BriarLog.Warn("VFX prefab not found: " + name); return null; }
             GameObject go = Object.Instantiate(prefab, pos, rot, parent);
             go.name = name;
             foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true))
                 if (Uv.TryGetValue(name + "/" + ps.name, out UvData d)) ps.gameObject.AddComponent<FxUvScroll>().key = name + "/" + ps.name;
-            foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true)) ps.Play(false);
-            Object.Destroy(go, 2.5f);
+            float life = 0f;
+            foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = ps.main;
+                life = Mathf.Max(life, main.startDelay.constantMax + main.duration + main.startLifetime.constantMax);
+                ps.Play(false);
+            }
+            Object.Destroy(go, Mathf.Max(2.5f, life + 0.5f));
             return go;
+        }
+
+        private static GameObject Spawn(string name, Vector3 pos, Quaternion rot, Transform parent) => Play(name, pos, rot, parent);
+
+        // Plays an effect on the local hero, placed like its sheet says (test: console briar_fx_play <effect>):
+        // "caster" = on the hero; "target" = on a target 1.2 m in front, chest height, facing the hero.
+        public static void PlayOnHero(Hero hero, string effect)
+        {
+            Transform t = hero.transform;
+            if (Attach(effect) == "target")
+                Play(effect, t.position + t.forward * 1.2f + Vector3.up * 0.9f, Quaternion.LookRotation(-t.forward), null);
+            else
+                Play(effect, t.position, t.rotation, t);
+            BriarLog.Info($"FX {effect} played ({Attach(effect)}), hero at {t.position}");
+        }
+
+        // Puts an effect INSIDE an effect object ('slot') of a game prefab (startEffect, endEffect, fxHitMain...),
+        // at registration time. When the server plays the slot (FxPlayNetworked), every client plays it: networked
+        // for free. attachToEntity: add FxAttachToEntity (Center) so DewEffect moves it onto the entity it is
+        // played on (needed for impacts; the cloned skill's own attach components may sit on stripped children).
+        public static GameObject AddNetworkedEffect(GameObject slot, string effect, bool attachToEntity)
+        {
+            if (slot == null) return null;
+            if (!Prefabs.TryGetValue(effect, out GameObject prefab)) { BriarLog.Warn($"VFX: {effect} missing in the bundle"); return null; }
+            GameObject child = Object.Instantiate(prefab, slot.transform, false);
+            child.name = effect; // the name is also the UV-scroll key (FxUvScroll)
+            child.transform.localPosition = Vector3.zero;
+            child.transform.localRotation = Quaternion.identity;
+            foreach (ParticleSystem ps in child.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                // Only DewEffect may start it. With playOnAwake it also fired by itself each time the game
+                // object was activated (in-game test 2026-12-13: impact in double, on Briar).
+                var main = ps.main;
+                main.playOnAwake = false;
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                if (Uv.ContainsKey(effect + "/" + ps.name)) ps.gameObject.AddComponent<FxUvScroll>().key = effect + "/" + ps.name;
+            }
+            if (attachToEntity && slot.GetComponent<FxAttachToEntity>() == null)
+            {
+                var attach = child.AddComponent<FxAttachToEntity>();
+                attach.position = FxAttachToEntity.PositionType.Center;
+                attach.rotation = FxAttachToEntity.RotationType.DoNothing;
+            }
+            return child;
         }
 
         // ---------------------------------------------------------------- wiring into Briar's attack (registration time)
@@ -165,38 +237,20 @@ namespace BriarMod
                 stripped.Add(fx.name + ":" + StripVisuals(fx));
             foreach (GameObject hit in new[] { inst.fxHitMain, inst.fxHitSub }.Where(g => g != null).Distinct())
             {
-                GameObject child = Object.Instantiate(prefab, hit.transform, false);
-                child.name = impactPrefab; // the name is also the UV-scroll key (FxUvScroll)
-                child.transform.localPosition = Vector3.zero;
-                child.transform.localRotation = Quaternion.identity;
-                foreach (ParticleSystem ps in child.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    // Only DewEffect may start it (on the target). With playOnAwake it also fired by itself on Briar
-                    // each time the attack instance was activated (in-game test 2026-12-13).
-                    var main = ps.main;
-                    main.playOnAwake = false;
-                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                    if (Uv.ContainsKey(impactPrefab + "/" + ps.name)) ps.gameObject.AddComponent<FxUvScroll>().key = impactPrefab + "/" + ps.name;
-                }
                 // The game moves an effect onto its target through IAttachableToEntity components (FxAttachToEntity).
                 // Vesper's are on the visual children we switched off, not on 'Hit' itself: without our own, the
                 // impact stayed where the attack instance is, i.e. on Briar (in-game test 2026-12-13).
                 var existing = hit.GetComponentsInChildren<FxAttachToEntity>(true);
                 BriarLog.Info($"VFX: {inst.name}/{hit.name} attach components: " +
                               (existing.Length == 0 ? "none" : string.Join(", ", existing.Select(a => $"{a.name}({a.position}, {a.rotation})"))));
-                if (hit.GetComponent<FxAttachToEntity>() == null)
-                {
-                    var attach = child.AddComponent<FxAttachToEntity>();
-                    attach.position = FxAttachToEntity.PositionType.Center;
-                    attach.rotation = FxAttachToEntity.RotationType.DoNothing;
-                }
+                AddNetworkedEffect(hit, impactPrefab, attachToEntity: true);
             }
             BriarLog.Info($"VFX: {inst.name}: Vesper's visuals off ({string.Join(", ", stripped)}), impact {impactPrefab} in " +
                           $"{(inst.fxHitMain != null ? inst.fxHitMain.name : "-")}/{(inst.fxHitSub != null ? inst.fxHitSub.name : "-")}");
         }
 
         // Turns off particles, renderers and lights of one of Vesper's effect objects; keeps everything else (sound, shake...).
-        private static string StripVisuals(GameObject fx)
+        public static string StripVisuals(GameObject fx)
         {
             int ps = 0, r = 0, l = 0;
             foreach (ParticleSystem p in fx.GetComponentsInChildren<ParticleSystem>(true))

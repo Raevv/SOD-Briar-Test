@@ -19,6 +19,13 @@ L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi
 
 **Créer un autre personnage plus tard** : suivre la recette du guide **§8** (étapes, carte du code générique/spécifique, pièges vérifiés).
 
+## VFX (effets visuels)
+- **Toute demande de création d'effet** (« crée l'effet du Q de Briar »…) suit **`docs/VFX_GUIDE.md` §10 « CRÉER UN NOUVEL EFFET »** (checklist avec les points d'arrêt où montrer le résultat à l'utilisateur) et part de **`docs/vfx/_TEMPLATE.md`** (premier jet : `tools/LolVfx`).
+- **Exemples validés** : les fiches des auto-attaques dans `docs/vfx/` (`Briar_Base_BA_Swipe_01/02/Crit_01` = traînées en maillage qui défile, `Briar_Base_Basic_Attack_Hit_01`, `Crit_Attack_Hit_01` = impacts en quads, étincelles, flipbook).
+- La **fiche** (`docs/vfx/<Effet>.md`, bloc ```` ```vfx ````) est la source de vérité : on ne retouche jamais les prefabs ni la scène à la main.
+- **Rien ne va dans le mod avant que l'utilisateur dise « validé »** après sa revue dans Unity (scène `Assets/Briar/VFX/VFX_Preview.unity`, guide §7.2).
+- Après toute modification du générateur Unity : contrôle de non-régression par signature (guide §6.3).
+
 ## Chemins
 | Quoi | Chemin |
 |---|---|
@@ -65,12 +72,15 @@ mods/                 mes mods (un dossier = un mod : *.csproj, *.cs, about/meta
     Hero_Briar.cs, BriarAttack.cs, BriarQ.cs   classes du héros, de l'attaque, du Q
     BriarModel.cs         bundle, remplacement du modèle, conversion vers le shader Dew/Dew Entity, clips de base
     BriarAnimations.cs    animations de sorts (patch ResolveAbilityClip : table Pick, durées FixedDuration)
-    BriarVfx.cs           VFX (bundle briar_vfx, défilement d'UV, commandes briar_fx / briar_fx_shader) ; voir docs/VFX_GUIDE.md
+    BriarVfx.cs           VFX : bundle briar_vfx + manifeste, API Play / AddNetworkedEffect / StripVisuals, défilement d'UV ;
+                          commandes briar_fx_list, briar_fx_play <effet>, briar_fx, briar_fx_shader ; voir docs/VFX_GUIDE.md §8
     BriarRewardFix.cs, BriarDump.cs, BriarLog.cs
     assets/briar.bundle   généré par build-assets (non versionné)
 unity/BriarAssets/    projet Unity 6000.0.77f1 (URP 17.0.4, glTFast 6.22.0)
     Assets/Editor/BriarBuild.cs    prefab Briar_Model + clips (BriarClips, JoinedClips) + mannequin de test -> bundle
     Assets/Editor/BriarInspect.cs  rapport d'import d'un .glb ; BriarPackages.cs : ajout de glTFast
+    Assets/Editor/BriarVfxBuild.cs générateur VFX (fiches -> prefabs, scène, captures, bundle) ; BriarVfxCheck.cs : signature
+    Assets/BriarVfxRuntime/        scripts de prévisualisation (défilement d'UV, relecture de la scène)
     Assets/LoL/briar.glb           copie locale du modèle (non versionné, Assets/LoL/Generated aussi)
                       (versionnés : Assets/Editor, Packages, ProjectSettings ; tout le reste est généré)
 tools/                build.ps1, deploy.ps1, log.ps1, build-assets.ps1, common.ps1 (+ raccourcis .cmd)
@@ -79,7 +89,10 @@ docs/official/        clone de LizardSmoothie/ShapeOfDreamsModDocs (non versionn
 docs/community/       clone de 0x42697262/ShapeOfDreams-Mods ; manuel dans modding/01-11 (non versionné)
 decompiled/<Assembly>/  ilspycmd des DLL du jeu (non versionné)
 references/<Mod>/     mods de champions décompilés (src/), NOTES.md, ASSETS_INVENTORY.txt (non versionné)
-assets-source/        fichiers LoL locaux (briar.glb ; futurs PNG d'effets dans vfx/<sort>/) : jamais versionnés
+assets-source/        fichiers LoL locaux, jamais versionnés : briar.glb ; briar/data/.../skin0.py (définitions des effets,
+                      texte ritobin) ; briar/assets/.../skins/base/particles/*.png, *.scb (textures et maillages d'effets)
+docs/VFX_GUIDE.md     méthode VFX complète ; docs/vfx/ : fiches d'effets, _TEMPLATE.md, README.md (index)
+tools/LolVfx/         convertisseur LoL -> premier jet de fiche (dotnet run --project tools/LolVfx -- <skin0.py> <Effet>...)
 ```
 Régénérer `decompiled/` après une mise à jour du jeu :
 ```powershell
