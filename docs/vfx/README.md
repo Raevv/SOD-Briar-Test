@@ -23,7 +23,8 @@ Animations d’attaque réellement jouées par le mod (`mods/Briar/BriarAnimatio
 | `Attack2_Frenzy` | [BA_Frenzy_Trail_02](Briar_Base_BA_Frenzy_Trail_02.md) | [BA_Frenzy_Tar_02](Briar_Base_BA_Frenzy_Tar_02.md) | 🔧 en revue Unity |
 | `Attack3_Frenzy` | [BA_Frenzy_Trail_03](Briar_Base_BA_Frenzy_Trail_03.md) | [BA_Frenzy_Tar_03](Briar_Base_BA_Frenzy_Tar_03.md) | 🔧 en revue Unity |
 | `Crit_Frenzy` | [BA_Frenzy_Trail_Crit_01](Briar_Base_BA_Frenzy_Trail_Crit_01.md) | [BA_Frenzy_Tar_Crit_01](Briar_Base_BA_Frenzy_Tar_Crit_01.md) | 🔧 en revue Unity |
-| `W_Cast` (lancement de Blood Frenzy) | [W_Frenzy_Activate](Briar_Base_W_Frenzy_Activate.md), [Z_Frenzy_Daggers_Spawn](Briar_Base_Z_Frenzy_Daggers_Spawn.md) ; persistants sur les mains : [Z_Frenzy_Daggers](Briar_Base_Z_Frenzy_Daggers.md), [Z_Frenzy_DaggersL](Briar_Base_Z_Frenzy_DaggersL.md) | — | 🔧 en revue Unity |
+| (chaque attaque de frénésie) | lueur des dagues sur les mains : [Z_Frenzy_Daggers](Briar_Base_Z_Frenzy_Daggers.md), [Z_Frenzy_DaggersL](Briar_Base_Z_Frenzy_DaggersL.md) | — | 🔧 en revue Unity |
+| `W_Cast` (lancement de Blood Frenzy) | [W_Frenzy_Activate](Briar_Base_W_Frenzy_Activate.md), [Z_Frenzy_Daggers_Spawn](Briar_Base_Z_Frenzy_Daggers_Spawn.md) | — | 🔧 en revue Unity |
 | `W_Zone` (zone de chaque attaque de frénésie) | — | au sol : [W_Frenzy_AoE](Briar_Base_W_Frenzy_AoE.md) + [W_Frenzy_AoE_ChildParticle](Briar_Base_W_Frenzy_AoE_ChildParticle.md) ; ennemis secondaires : [W_AoE_Tar](Briar_Base_W_AoE_Tar.md) | 🔧 en revue Unity |
 | `W_Snack` (Snack Attack) | — | [W_Bite_Tar](Briar_Base_W_Bite_Tar.md) | 🔧 en revue Unity |
 

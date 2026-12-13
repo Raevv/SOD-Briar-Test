@@ -216,7 +216,9 @@ public static class BriarVfxBuild
         bool isMesh = shape.StartsWith("mesh ");
         string facing = e.Get("facing", "camera");
         float life = F(e.Get("lifetime", "1"));
-        if (life < 0) life = PersistentLife;        // LoL particleLifetime -1 = lives until the effect is stopped (persistent FX)
+        // LoL particleLifetime -1 = the particle lives as long as its emitter (emitterDuration); with no emitter
+        // duration, until the effect is stopped by code (persistent FX). In-game check 2026-12-13 (frenzy daggers).
+        if (life < 0) life = e.Has("emitterDuration") && F(e.Get("emitterDuration")) > 0 ? F(e.Get("emitterDuration")) : PersistentLife;
         var lifeR = Ranges(e.Get("lifetimeRandom"));
         float maxLife = life * (lifeR.TryGetValue("", out var lr) ? lr.max : 1);
 
@@ -224,7 +226,7 @@ public static class BriarVfxBuild
         var main = ps.main;
         main.duration = Mathf.Max(F(e.Get("emitterDuration", "0")), maxLife, 0.05f);
         // persistent sheet (an emitter with lifetime -1): the emitters that spawn over time keep spawning until stopped
-        main.loop = e.Has("rate") && s.emitters.Any(x => F(x.Get("lifetime", "1")) < 0);
+        main.loop = e.Has("rate") && s.emitters.Any(x => F(x.Get("lifetime", "1")) < 0 && !x.Has("emitterDuration"));
         main.playOnAwake = true;
         main.startDelay = F(e.Get("delay", "0"));   // LoL emitter delay (seconds after the effect starts)
         main.startLifetime = lifeR.TryGetValue("", out var lr2) ? new ParticleSystem.MinMaxCurve(life * lr2.min, life * lr2.max) : new ParticleSystem.MinMaxCurve(life);

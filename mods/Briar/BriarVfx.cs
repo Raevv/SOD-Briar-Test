@@ -320,7 +320,7 @@ namespace BriarMod
             int index = crit ? 2 : clip == "Attack2_AB" ? 1 : 0;
             var fx = AttackFx[index];
             int fi = FrenzyIndex(clip); // W Blood Frenzy: the frenzied animations have their own trail and impact
-            if (fi >= 0) fx = FrenzyFx[fi];
+            if (fi >= 0) { fx = FrenzyFx[fi]; BriarWVfx.PlayDaggers(caster); }
             Transform t = caster.transform;
             Spawn(fx.trail, t.position, t.rotation, t);
             if (target == null)

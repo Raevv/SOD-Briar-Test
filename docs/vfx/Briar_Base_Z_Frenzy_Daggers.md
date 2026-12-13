@@ -9,9 +9,9 @@
 
 Lueur persistante de la dague droite pendant toute la frénésie (maillages de dague qui défilent + halo).
 
-- **Quand** : du début de la frénésie jusqu'à sa fin ou au recast (effet **persistant**, arrêté par le code).
+- **Quand** : à chaque attaque de frénésie (`Attack1/2/3_Frenzy`, `Crit_Frenzy`), 0,5 s avec fondu d'entrée et de sortie.
 - **Où** : os `R_Hand` du modèle de Briar (suit la main).
-- **Branchement dans le mod** : démarré par `BriarW.ClientTick` à l'entrée en frénésie, arrêté à la sortie.
+- **Branchement dans le mod** : `BriarVfx.PlayAttack` (chaque machine) → `BriarWVfx.PlayDaggers` sur les os des mains.
 
 ## Émetteurs
 
@@ -30,7 +30,7 @@ Durée totale estimée : **0.5 s**.
 - **Déclenchement** : le fichier d'événements d'animation de LoL n'est pas fourni ; effet associé par son nom, moment calé à l'œil.
 - **Formes d'apparition** : `VfxShapeLegacy` (et le hachage `0xee39916f`) : `emitOffset` ajouté à `offset` (LolVfx, 2026-12-13) ; `VfxShapeBox` approchée par une sphère.
 - `scale: 1.25` d'emblée, comme les effets d'auto-attaque validés.
-- `lifetime: -1` (LoL : particule sans fin) : le générateur la traduit en vie très longue (effet persistant).
+- `lifetime: -1` (LoL) : la particule vit autant que son émetteur (`emitterDuration`, 1 s) ; ce n'est **pas** un effet permanent (première lecture fausse, corrigée après le test en jeu du 2026-12-13).
 
 ## Historique des ajustements
 
@@ -39,14 +39,16 @@ Durée totale estimée : **0.5 s**.
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
 | 2026-12-13 | « la trail entre les deux personnages est affichée constamment, sans être animée » | effet persistant voulu (lueur des dagues) ; dans la scène, il flottait à côté de la main : il est maintenant posé sur le vrai os du modèle, dagues de frénésie affichées |
 | 2026-12-13 | « toujours la trail immobile » | maillages tournés de 180° (la correction de lacet des effets posés sur le personnage ne vaut pas pour un os) ; reste persistant par nature |
+| 2026-12-13 | (en jeu) « elle suit bien le bras, mais reste figée, sans apparition ni disparition, active tout le long du sort au lieu de s'afficher que pendant une auto attack » | `lifetime: -1` = durée de l'émetteur (générateur corrigé) ; jouée à chaque attaque de frénésie ; `speed: 2` ; fondu d'entrée et de sortie ajouté sur les maillages |
 
 ## Données (lues par le générateur Unity)
 
 ```vfx
 effect: Briar_Base_Z_Frenzy_Daggers
 attach: bone R_Hand
-anims: W_Cast
+anims: Attack1_Frenzy Attack2_Frenzy Attack3_Frenzy Crit_Frenzy
 scale: 1.25
+speed: 2                       # 1 s (LoL) -> 0,5 s : une lueur par attaque de frénésie
 
 emitter: Core
   shape: mesh briar_z_dagger_newedge
@@ -56,6 +58,7 @@ emitter: Core
   emitterDuration: 1
   burst: 1
   lifetime: -1
+  colorCurve: 0=1 1 1 0 | 0.2=1 1 1 1 | 0.7=1 1 1 1 | 1=1 1 1 0  # ajout : apparition et disparition en fondu (revue en jeu 2026-12-13)
   size: -1 -1 1
   color: 1 1 1 1
   facing: local
@@ -91,6 +94,7 @@ emitter: Mid
   emitterDuration: 1
   burst: 1
   lifetime: -1
+  colorCurve: 0=1 1 1 0 | 0.2=1 1 1 1 | 0.7=1 1 1 1 | 1=1 1 1 0  # ajout : apparition et disparition en fondu (revue en jeu 2026-12-13)
   size: -1 -1 1
   color: 0.8588 0.8588 0.8588 1
   facing: local
@@ -108,6 +112,7 @@ emitter: BG
   emitterDuration: 1
   burst: 1
   lifetime: -1
+  colorCurve: 0=1 1 1 0 | 0.2=1 1 1 1 | 0.7=1 1 1 1 | 1=1 1 1 0  # ajout : apparition et disparition en fondu (revue en jeu 2026-12-13)
   size: -1 -1 1
   color: 0.2057 0.2057 0.2057 1
   facing: local
@@ -125,6 +130,7 @@ emitter: Additive
   emitterDuration: 1
   burst: 1
   lifetime: -1
+  colorCurve: 0=1 1 1 0 | 0.2=1 1 1 1 | 0.7=1 1 1 1 | 1=1 1 1 0  # ajout : apparition et disparition en fondu (revue en jeu 2026-12-13)
   size: -1 -1 1
   color: 1 1 1 0.63
   facing: local
