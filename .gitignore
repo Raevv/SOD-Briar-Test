@@ -57,3 +57,6 @@ docs/vfx/previews/
 
 # LoL icons copied locally from installed Workshop mods (local use only, never versioned)
 mods/*/assets/lol_icons/
+
+# Mod packages for co-op friends (contain LoL assets): never versioned
+dist/

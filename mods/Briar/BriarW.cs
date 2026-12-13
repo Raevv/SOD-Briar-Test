@@ -118,7 +118,12 @@ namespace BriarMod
         public static BriarWSettings S = new BriarWSettings();
         public const int Ready = 0, Frenzy = 1, SnackPending = 2;
 
-        private class State { public St_Briar_W w; public float endTime; public Entity target; public StatBonus bonus; }
+        private class State { public St_Briar_W w; public float endTime; public Entity target; public StatBonus bonus; public System.Action<EventInfoDamage> onDeal; }
+
+        // Essences socketed in the memory only see damage dealt by the memory itself (Gem: skill.ActorEvent_OnDealDamage).
+        // Frenzied basic attacks belong to the attack ability, so while one hits (Patch_Actor_DoBasicAttackHit sets
+        // this) its damage event is forwarded to the memory: its essences proc on frenzy attacks.
+        internal static St_Briar_W ForwardTo;
         private static readonly Dictionary<Hero, State> Active = new Dictionary<Hero, State>();
 
         public static void Apply(BriarWSettings settings)
@@ -189,6 +194,9 @@ namespace BriarMod
                 movementSpeedPercentage = St_Briar_W.wMoveSpeed.GetValue(w.level, hero) * 100f
             };
             hero.Status.AddStatBonus(st.bonus);
+            St_Briar_W wRef = w;
+            st.onDeal = info => { if (ForwardTo == wRef && wRef != null) wRef.ActorEvent_OnDealDamage?.Invoke(info); };
+            hero.ActorEvent_OnDealDamage += st.onDeal;
             Active[hero] = st;
             w.SetCharge(Frenzy, 1);
             w.currentConfigIndex = Frenzy;
@@ -204,6 +212,7 @@ namespace BriarMod
             if (hero != null)
             {
                 if (st.bonus != null) hero.Status.RemoveStatBonus(st.bonus);
+                if (st.onDeal != null) hero.ActorEvent_OnDealDamage -= st.onDeal;
                 if (!hero.IsNullInactiveDeadOrKnockedOut()) hero.Control.Attack(null, false);
             }
             if (st.w != null) { st.w.fillAmount = 0f; st.w.currentConfigIndex = Ready; StartCooldown(st.w); }
@@ -303,7 +312,7 @@ namespace BriarMod
                     foreach (Entity e in list)
                     {
                         if (e == null || e == target || e.IsNullInactiveDeadOrKnockedOut() || hero.GetRelation(e) != EntityRelation.Enemy) continue;
-                        hero.PhysicalDamage(attackDmg, 0.5f).Dispatch(e);
+                        w.PhysicalDamage(attackDmg, 0.5f).Dispatch(e); // from the memory: its essences see it
                         n++;
                     }
                 }
@@ -320,9 +329,9 @@ namespace BriarMod
                 float missPart = missPct * m * Mathf.Max(0f, target.maxHealth - target.currentHealth);
                 if (monster && S.snackMissingHpCap > 0f) missPart = Mathf.Min(S.snackMissingHpCap, missPart);
                 float bonus = flat * m + missPart;
-                if (!target.IsNullInactiveDeadOrKnockedOut()) hero.PhysicalDamage(bonus, 1f).Dispatch(target);
+                if (!target.IsNullInactiveDeadOrKnockedOut()) w.PhysicalDamage(bonus, 1f).Dispatch(target);
                 float heal = (attackDmg + bonus) * St_Briar_W.wSnackHeal.GetValue(w.level, hero);
-                if (heal > 0f) hero.Heal(heal).Dispatch(hero);
+                if (heal > 0f) w.Heal(heal).Dispatch(hero);
                 BriarLog.Info($"W Snack Attack on {target.GetType().Name}: attack ~{attackDmg:0} + bonus {bonus:0} (missing HP part {missPart:0}), heal {heal:0}");
                 if (S.snackEndsFrenzy) End(hero, "snack attack");
                 else w.currentConfigIndex = Frenzy;
@@ -383,12 +392,19 @@ namespace BriarMod
     {
         private static void Prefix(Entity from, bool isMain, ref float damage)
         {
-            try { damage *= BriarW.BeforeAttackHit(from, isMain); }
+            try
+            {
+                damage *= BriarW.BeforeAttackHit(from, isMain);
+                BriarW.ForwardTo = BriarW.IsFrenzied(from) ? BriarW.WOf(from) : null; // essences of the memory see this hit
+            }
             catch (System.Exception e) { BriarLog.Error("W before-hit failed", e); }
         }
 
+        private static void Finalizer() => BriarW.ForwardTo = null; // also when the hit throws (exception passes through)
+
         private static void Postfix(Entity from, Entity to, bool isMain)
         {
+            BriarW.ForwardTo = null;
             if (from == null || to == null || from.Status.hasBlind) return; // blinded: the attack missed, no hit
             try { BriarW.AfterAttackHit(from, to, isMain); }
             catch (System.Exception e) { BriarLog.Error("W after-hit failed", e); }
