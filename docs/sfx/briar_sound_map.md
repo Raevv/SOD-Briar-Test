@@ -18,6 +18,16 @@ Noms : chaînes `Play_*`/`Stop_*` de `assets-source/briar/data/characters/briar/
 | `Crit_A` + `Crit_B` | `..._BriarCritAttack_OnCast` (2945887220) / `_OnHit` (2145643548) | début / impact | mêmes fichiers (autres ID de conteneur) | idem |
 | (non utilisé) `Attack3_AB` | `..._BriarBasicAttack3/4/5_OnCast` / `_OnHit` | début / impact | cast 336570738 (4) ; hit = A, B, D, E + 314544396 (4) au lieu de C | `attack345_*` |
 
+## W Blood Frenzy (utilisés par le mod)
+
+Joués ensemble au lancement du W, avec le VFX `Briar_Base_W_Frenzy_Activate` (envoyé par l'hôte à tous) : `BriarSfx.FxSounds`.
+
+| Groupe | Event | Ce que c'est |
+|---|---|---|
+| `w_cast` | `Play_sfx_Briar_BriarW_OnCast` (1578586691) | lancement |
+| `w_frenzy_chains` | `Play_sfx_Briar_BriarWFrenzyBuff_OnBuffCast` (2678697167) | chaînes qui se brisent |
+| `w_cast_jump` | `Play_sfx_Briar_BriarW_cast_foley_jump` (2077188739) | petit bond |
+
 ## Table complète
 
 | Event | ID | Fichiers (`conteneur/son (durée)`) |

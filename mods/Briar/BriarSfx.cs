@@ -174,6 +174,21 @@ namespace BriarMod
         }
         private static int _castLogs;
 
+        // Sounds played with an effect sent by the host to everyone (BriarWVfx.Play runs on the host and on every client).
+        // W Blood Frenzy cast: LoL's OnCast + chains breaking (FrenzyBuff_OnBuffCast) + the little leap, together.
+        public static readonly Dictionary<string, string[]> FxSounds = new Dictionary<string, string[]>
+        {
+            { BriarWVfx.Cast, new[] { "w_cast", "w_frenzy_chains", "w_cast_jump" } },
+        };
+
+        public static void OnFx(string effect, Entity parent)
+        {
+            if (parent == null || Groups.Count == 0 || !FxSounds.TryGetValue(effect, out string[] groups)) return;
+            foreach (string g in groups) PlayOn(parent, g);
+            if (_fxLogs++ < 6) BriarLog.Info($"SFX {string.Join(" + ", groups)} with {effect}");
+        }
+        private static int _fxLogs;
+
         // ---------------------------------------------------------------- console tests
         // A full attack (whoosh, then the 5 impact layers 0.25 s later), 3 times: the variants change each time.
         public static IEnumerator TestAttack(Hero hero)
