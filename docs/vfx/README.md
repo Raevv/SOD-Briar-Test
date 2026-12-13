@@ -7,20 +7,25 @@ dans la fiche (bloc de données + ligne dans « Historique des ajustements »), 
 Première version des fiches : `dotnet run --project tools/LolVfx -- assets-source/briar/data/characters/briar/skins/skin0.py <Effet>...`
 (n'écrase jamais une fiche existante sans `--force`). Contexte technique : [../VFX_GUIDE.md](../VFX_GUIDE.md).
 
-## Effets (auto-attaques, skin de base)
+## FX des auto-attaques (un FX complet par animation d’attaque du mod)
 
-| Fiche | Quand | Où | Statut |
+Un FX = tout ce qui se joue pendant une animation : la traînée sur Briar + l’impact sur la cible.
+Animations d’attaque réellement jouées par le mod (`mods/Briar/BriarAnimations.cs`) : `Attack1_AB`, `Attack2_AB`
+(l’attaque du jeu n’a que 2 entrées, `Attack3_AB` n’est jamais jouée) et le critique `Crit_A`+`Crit_B`.
+
+| FX (animation) | Traînée (sur Briar) | Impact (sur la cible) | Statut |
 |---|---|---|---|
-| [BA_Swipe_01](Briar_Base_BA_Swipe_01.md) … [06](Briar_Base_BA_Swipe_06.md) | coup normal (variantes 1 à 6) | Briar | à revoir dans Unity |
-| [BA_Swipe_Crit_01](Briar_Base_BA_Swipe_Crit_01.md) | coup critique | Briar | à revoir dans Unity |
-| [Basic_Attack_Hit_01](Briar_Base_Basic_Attack_Hit_01.md) | impact normal | cible | à revoir dans Unity |
-| [Crit_Attack_Hit_01](Briar_Base_Crit_Attack_Hit_01.md) | impact critique | cible | à revoir dans Unity |
+| `Attack1_AB` | [BA_Swipe_01](Briar_Base_BA_Swipe_01.md) | [Basic_Attack_Hit_01](Briar_Base_Basic_Attack_Hit_01.md) | à revoir dans Unity |
+| `Attack2_AB` | [BA_Swipe_02](Briar_Base_BA_Swipe_02.md) | [Basic_Attack_Hit_01](Briar_Base_Basic_Attack_Hit_01.md) | à revoir dans Unity |
+| `Crit` | [BA_Swipe_Crit_01](Briar_Base_BA_Swipe_Crit_01.md) | [Crit_Attack_Hit_01](Briar_Base_Crit_Attack_Hit_01.md) | à revoir dans Unity |
 
-Hors périmètre pour l'instant : les 8 effets de frénésie (`BA_Frenzy_*`), liés au W.
+Le champ `anims` de chaque fiche dit à quelle(s) animation(s) l’effet appartient. Si le mod joue un jour une
+autre animation d’attaque, on ajoute sa fiche (`tools/LolVfx`, ex. `BA_Swipe_03`) et le FX correspondant.
+Plus tard : FX de la frénésie (W) et un FX par sort, sur le même principe.
 
 ## Format du bloc `vfx` (unités Unity : mètres, secondes, degrés)
 
-En-tête : `effect` (nom du prefab), `attach` (`caster` = sur Briar, `target` = sur la cible), `scale` (facteur global de taille).
+En-tête : `effect` (nom du prefab), `attach` (`caster` = sur Briar, `target` = sur la cible), `anims` (animations du mod liées), `scale` (facteur global de taille).
 Puis un bloc `emitter: <nom>` par émetteur (= un Particle System) :
 
 | Clé | Sens |

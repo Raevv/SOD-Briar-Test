@@ -83,7 +83,7 @@ Le moteur d'effets est `DewEffect` (`Dew.Core/DewEffect.cs`, 2 750 lignes) :
 | `pass` | `renderer.sortingFudge` / ordre de tri | ordre de dessin dans le système |
 | `importance` | ignoré (niveau de détail LoL) | |
 
-Repère : LoL est en main gauche (X inversé) ; la conversion glb a déjà retourné le modèle. Les maillages `.scb` et les positions d'effets doivent subir la même inversion de X 🔶 (à vérifier visuellement sur la traînée).
+Repère : LoL est en main gauche (X inversé) ; la conversion glb a déjà retourné le modèle. Les maillages `.scb` et les positions d’effets subissent la même inversion de X. ✅ Les maillages de traînée sont modélisés vers l’avant (+Z) comme le modèle, mais LoL leur applique une rotation Y de -180° : en Unity cela les met derrière Briar, donc le générateur ajoute 180° (`MeshYawFix`, vérifié sur les captures le 2026-12-13).
 
 ---
 

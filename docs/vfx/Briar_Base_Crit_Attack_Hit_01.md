@@ -47,6 +47,7 @@ Durée totale estimée : **0.5 s**.
 ```vfx
 effect: Briar_Base_Crit_Attack_Hit_01
 attach: target
+anims: Crit
 scale: 1
 
 emitter: bright_flash

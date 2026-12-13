@@ -5,9 +5,9 @@
 
 ## Résumé
 
-Impact d’une attaque normale sur la cible. Un éclair bref (`bright_flash`, `flashBlend`, `bright_flash1`), un halo rose additif (`GlowFlash`), une tache sombre qui s’étend et se dissout (`darkBacker`), une étoile de pointes sombres qui partent en étoile (`Spikes_Edge_Dark1/2`), un anneau qui s’élargit (`Outline_Noise`, maillage) et quelques étincelles (`Embers1`).
+Impact des auto-attaques **normales** sur la cible (animations `Attack1_AB` et `Attack2_AB`). Un éclair bref (`bright_flash`, `flashBlend`, `bright_flash1`), un halo rose additif (`GlowFlash`), une tache sombre qui s’étend et se dissout (`darkBacker`), une étoile de pointes sombres qui partent en étoile (`Spikes_Edge_Dark1/2`), un anneau qui s’élargit (`Outline_Noise`, maillage) et quelques étincelles (`Embers1`).
 
-- **Quand** : à l’impact d’une attaque normale (côté jeu : `fxHitMain` / `fxHitSub`).
+- **Quand** : à l’impact d’une auto-attaque normale (côté jeu : `fxHitMain` / `fxHitSub`).
 - **Où** : sur la cible, au centre de son corps.
 
 ## Émetteurs
@@ -45,6 +45,7 @@ Durée totale estimée : **0.5 s**.
 ```vfx
 effect: Briar_Base_Basic_Attack_Hit_01
 attach: target
+anims: Attack1_AB Attack2_AB
 scale: 1
 
 emitter: bright_flash
