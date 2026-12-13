@@ -171,6 +171,18 @@ namespace BriarMod
                 child.transform.localRotation = Quaternion.identity;
                 foreach (ParticleSystem ps in child.GetComponentsInChildren<ParticleSystem>(true))
                     if (Uv.ContainsKey(impactPrefab + "/" + ps.name)) ps.gameObject.AddComponent<FxUvScroll>().key = impactPrefab + "/" + ps.name;
+                // The game moves an effect onto its target through IAttachableToEntity components (FxAttachToEntity).
+                // Vesper's are on the visual children we switched off, not on 'Hit' itself: without our own, the
+                // impact stayed where the attack instance is, i.e. on Briar (in-game test 2026-12-13).
+                var existing = hit.GetComponentsInChildren<FxAttachToEntity>(true);
+                BriarLog.Info($"VFX: {inst.name}/{hit.name} attach components: " +
+                              (existing.Length == 0 ? "none" : string.Join(", ", existing.Select(a => $"{a.name}({a.position}, {a.rotation})"))));
+                if (hit.GetComponent<FxAttachToEntity>() == null)
+                {
+                    var attach = child.AddComponent<FxAttachToEntity>();
+                    attach.position = FxAttachToEntity.PositionType.Center;
+                    attach.rotation = FxAttachToEntity.RotationType.DoNothing;
+                }
             }
             BriarLog.Info($"VFX: {inst.name}: Vesper's visuals off ({string.Join(", ", stripped)}), impact {impactPrefab} in " +
                           $"{(inst.fxHitMain != null ? inst.fxHitMain.name : "-")}/{(inst.fxHitSub != null ? inst.fxHitSub.name : "-")}");
