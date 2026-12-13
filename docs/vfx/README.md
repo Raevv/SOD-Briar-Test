@@ -47,3 +47,12 @@ Puis un bloc `emitter: <nom>` par émetteur (= un Particle System) :
 | `# TODO …` | ligne de commentaire écrite par LolVfx pour un cas non géré (primitive trail/ray, décalque au sol, `texDiv` < 1) : à traiter avant la revue |
 
 Correspondance complète LoL → fiche → Unity : [../VFX_GUIDE.md](../VFX_GUIDE.md) §4. Une clé inconnue du générateur produit un avertissement `unknown key` au build.
+
+## FX des sorts d'invocateur (code partagé `mods/Shared`, Flash de Briar)
+
+Source : JSON des mods Workshop de richie (`stars_lol_vfx.json`), lu par `tools/LolVfx` (`JsonSource.cs`) :
+`dotnet run --project tools/LolVfx -- <…>/assets/star_vfx/stars_lol_vfx.json <Effet> --textures assets-source/lol_global/particles`.
+
+| FX | Départ | Arrivée | Statut |
+|---|---|---|---|
+| Flash | [Global_SS_Flash](Global_SS_Flash.md) | [Global_SS_Flash_02](Global_SS_Flash_02.md) | ✅ validé dans Unity et en jeu (2026-12-13) |

@@ -33,6 +33,8 @@ namespace BriarMod
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
             BriarVfx.Load(mod.path);   // assets/briar_vfx.bundle, built by tools/build-vfx.ps1
             BriarRegistry.ModPath = mod.path;
+            BriarLoadout.ModPath = mod.path; // assets/lol_icons (local copy of LoL icons, never versioned)
+            BriarLoadout.SavePath = System.IO.Path.Combine(Application.persistentDataPath, "QuickSave", "Mods", mod.metadata.id, "briar_stars.json");
             BriarRegistry.CoroutineHost = this;
             StartCoroutine(BriarRegistry.RegisterWhenReady());
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
@@ -54,6 +56,8 @@ namespace BriarMod
             catch (System.Exception e) { BriarLog.Error("W client tick failed", e); }
             try { BriarPassive.Tick(); }
             catch (System.Exception e) { BriarLog.Error("Passive tick failed", e); }
+            try { BriarLoadout.Tick(); } // star levels backup (every 2 s, only when changed)
+            catch (System.Exception e) { BriarLog.Error("Star backup failed", e); }
             BriarPerf.End(BriarPerf.Update, t);
             BriarPerf.Frame();
         }
@@ -183,6 +187,15 @@ namespace BriarMod
             hero.Skill.EquipSkill(loc, w, ignoreCanReplace: true);
             BriarLog.Info($"briar_w_give: Blood Frenzy in {loc} of {hero.GetType().Name}");
         }
+
+        [ConsoleCommand("Briar: constellation stars: owned levels, Movement skill, active star effects (host)", "briar_stars")]
+        private void StarsCommand() => BriarLog.Info("Stars: " + BriarLoadout.Describe());
+
+        [ConsoleCommand("Briar: unlocks every Briar star at max level, for free (test)", "briar_stars_unlock")]
+        private void StarsUnlockCommand() => BriarLog.Info(BriarLoadout.UnlockAll());
+
+        [ConsoleCommand("Briar: resets Briar's stars (levels 0, removed from loadouts, stardust given back)", "briar_stars_reset")]
+        private void StarsResetCommand() => BriarLog.Info(BriarLoadout.ResetAll());
 
         [ConsoleCommand("Briar: resets the cooldown of the Blood Frenzy memory (host only)", "briar_w_reset")]
         private void WResetCommand()

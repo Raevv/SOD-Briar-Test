@@ -54,3 +54,6 @@ unity/BriarAssets/Assets/LoL.meta
 # VFX session: generated Unity outputs and preview captures (they show LoL textures: never versioned)
 unity/BriarAssets/obj/
 docs/vfx/previews/
+
+# LoL icons copied locally from installed Workshop mods (local use only, never versioned)
+mods/*/assets/lol_icons/

@@ -20,16 +20,21 @@ static class Program
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         string outDir = "docs/vfx";
         bool force = false;
+        string? textureDir = null;
         var pos = new List<string>();
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--out") outDir = args[++i];
             else if (args[i] == "--force") force = true;
+            else if (args[i] == "--textures") textureDir = args[++i];
             else pos.Add(args[i]);
         }
-        if (pos.Count < 2) { Console.Error.WriteLine("usage: LolVfx <skin.py> <Effect>... [--out dir] [--force]"); return 1; }
+        if (pos.Count < 2) { Console.Error.WriteLine("usage: LolVfx <skin.py | stars_lol_vfx.json> <Effect>... [--out dir] [--force] [--textures dir]"); return 1; }
 
-        Node root = Ritobin.Parse(File.ReadAllLines(pos[0]));
+        // skin0.py (ritobin text) or the JSON of richie's Workshop mods (JsonSource.cs).
+        Node root = pos[0].EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+            ? JsonSource.Load(pos[0], textureDir, pos.Skip(1).ToHashSet())
+            : Ritobin.Parse(File.ReadAllLines(pos[0]));
         Node entries = root.Child("entries");
         Directory.CreateDirectory(outDir);
         foreach (string effect in pos.Skip(1))

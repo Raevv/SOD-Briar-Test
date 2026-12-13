@@ -263,7 +263,7 @@ Unity : **6000.0.77f1** installé le 2026-12-12 (Windows Build Support Mono). N�
 | 5 | ⏳ *À faire. Décision en attente (§9.1) : où placer W et E.* **Autres sorts** : Identity (passif *Crimson Curse*), R (*Certain Death*), Movement, W/E | Chaque sort testé seul |
 | 6 | 🟡 *En partie fait le 2026-12-12 : vrai modèle (`briar.glb` → glTFast → bundle), shader du jeu, animations propres (idle, course, mort, attaques A+B, Q Spell1_mid+Exit). Reste : course latérale/arrière, icônes, textes FR/EN, effets des sorts (§9.2). ✅ VFX des auto-attaques validés en jeu le 2026-12-13 (voir §9.2).* **Modèle et animations de Briar**, icônes, localisation FR/EN | Visuel final, animations synchronisées avec les sorts |
 | 7 | **Co-op** : 2 PC (ou 2 instances), même version du mod ; vérification de version hôte/client par message réseau ; VFX répliqués | L'hôte et le client voient la même chose, sans erreur dans les 2 logs |
-| 8 | Équilibrage (JSON Overrides possibles), étoiles de constellation (optionnel), publication éventuelle | – |
+| 8 | 🟡 *Fait le 2026-12-13 (branche `feature/briar-loadout`, testé en jeu) : Mouvement au choix Flash / Ghost (sélecteur natif du lobby, FX LoL du Flash), 16 étoiles réservées à Briar (7 Destruction, 4 Life, 4 Imagination : objets et runes LoL ; Flexible : départ avec Blood Frenzy), code réutilisable dans `mods/Shared`. Reste : équilibrage, FX des étoiles et de Ghost, Flash en co-op (client).* Équilibrage (JSON Overrides possibles), étoiles de constellation, publication éventuelle | – |
 
 Conseils : une étape = un commit ; tester après chaque `deploy.ps1` avec `log.ps1 -Follow` ; préfixer tous les logs par `[Briar]`.
 
