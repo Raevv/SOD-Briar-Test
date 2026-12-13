@@ -242,7 +242,7 @@ static class Program
                 // LoL primitives the Unity generator does not reproduce yet: flagged for a human decision.
                 string primType = prim?.Type ?? "";
                 if (primType is "VfxPrimitiveArbitraryTrail" or "VfxPrimitiveCameraTrail" or "VfxPrimitiveRay" or "VfxPrimitiveAttachedMesh" or "VfxPrimitivePlanarProjection")
-                    data.AppendLine($"  # TODO primitive {primType}: not handled by the generator (drawn as {shape}); see docs/VFX_GUIDE.md §5");
+                    data.AppendLine($"  # TODO primitive {primType}: not handled by the generator (drawn as {shape}); see docs/VFX_GUIDE.md §4 and §6.4");
                 if (Flag(e, "isGroundLayer")) data.AppendLine("  # TODO isGroundLayer: LoL draws it flat on the ground (decal); orient it with facing: local + rotation");
                 if (emitterLife != null) data.AppendLine($"  emitterDuration: {N(emitterLife.Value)}");
                 string delay = e.Child("timeBeforeFirstEmission")?.Value;

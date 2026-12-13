@@ -5,7 +5,8 @@ lit uniquement le bloc ```` ```vfx ```` de chaque fiche, jamais les fichiers LoL
 dans la fiche (bloc de données + ligne dans « Historique des ajustements »), puis les prefabs sont régénérés.
 
 Première version des fiches : `dotnet run --project tools/LolVfx -- assets-source/briar/data/characters/briar/skins/skin0.py <Effet>...`
-(n'écrase jamais une fiche existante sans `--force`). Contexte technique : [../VFX_GUIDE.md](../VFX_GUIDE.md).
+(n'écrase jamais une fiche existante sans `--force`). Modèle de fiche commenté : [_TEMPLATE.md](_TEMPLATE.md) (les fichiers `_*.md` sont ignorés par le générateur).
+**Méthode complète et checklist d'un nouvel effet : [../VFX_GUIDE.md](../VFX_GUIDE.md) §10.**
 
 ## FX des auto-attaques (un FX complet par animation d’attaque du mod)
 
@@ -33,7 +34,7 @@ Puis un bloc `emitter: <nom>` par émetteur (= un Particle System) :
 | `shape` | `quad` (carré face caméra), `stretched` (étiré selon la vitesse), `mesh <fichier .scb>` |
 | `texture`, `blend` | PNG (sans extension) ; `alpha` ou `additive` |
 | `order` | ordre de dessin (plus grand = dessiné par-dessus) |
-| `emitterDuration`, `burst` / `rate`, `countRandom` | durée de l'émetteur ; nombre de particules d'un coup / par seconde ; multiplicateur aléatoire |
+| `emitterDuration`, `delay`, `burst` / `rate`, `countRandom` | durée de l'émetteur ; retard avant la 1re particule (s) ; nombre de particules d'un coup / par seconde ; multiplicateur aléatoire |
 | `lifetime`, `lifetimeRandom`, `linger` | vie d'une particule (s) ; multiplicateur aléatoire ; temps de maintien LoL (info) |
 | `size`, `sizeRandom`, `sizeCurve` | taille (m ; multiplicateur pour un maillage) ; aléa par axe ; courbe `t=x y z` sur la vie (0 → 1) |
 | `color`, `colorRandom`, `colorCurve` | couleur de départ `r g b a` ; aléa ; courbe `t=r g b a` multipliée à la couleur de départ |
@@ -43,3 +44,6 @@ Puis un bloc `emitter: <nom>` par émetteur (= un Particle System) :
 | `uvOffset`, `uvScroll`, `uvScale`, `flipV`, `wrap` | décalage d'UV de départ, défilement (courbe `t=u v`, en UV/s), répétition, retournement, `clamp` |
 | `doubleSided` | visible des deux côtés |
 | `erosion`, `textureMult` | effets LoL non gérés tels quels : approchés (voir chaque fiche) |
+| `# TODO …` | ligne de commentaire écrite par LolVfx pour un cas non géré (primitive trail/ray, décalque au sol, `texDiv` < 1) : à traiter avant la revue |
+
+Correspondance complète LoL → fiche → Unity : [../VFX_GUIDE.md](../VFX_GUIDE.md) §4. Une clé inconnue du générateur produit un avertissement `unknown key` au build.
