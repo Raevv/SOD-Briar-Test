@@ -147,7 +147,7 @@ namespace BriarMod
             return data;
         }
 
-        // ------------------------------------------------------------ W Blood Frenzy (Movement slot), 3 configs
+        // ------------------------------------------------------------ W Blood Frenzy (common memory), 3 configs
         public const string WKey = "Briar_W";
 
         public static void RefreshWText()
@@ -167,13 +167,13 @@ namespace BriarMod
                 void T(string t) => n.Add(new LocaleNode { type = LocaleNodeType.Text, textData = t });
                 void E(string f, string fmt) => n.Add(Expr("St_Briar_W::" + f, fmt));
                 if (s.healthCostPercent > 0f) T($"Costs {N(s.healthCostPercent)}% of current {Y("Health")}. ");
-                T($"{Y("Briar")} dashes forward and enters a {Y("Frenzy")} for {N(s.frenzyDuration)} seconds if an enemy is nearby. " +
-                  $"While frenzied, she gains ");
+                T($"Dash forward and enter a {Y("Frenzy")} for {N(s.frenzyDuration)} seconds if an enemy is nearby. " +
+                  $"While frenzied, gain ");
                 E("wAttackSpeed", "P0");
                 T($" {Y("Attack Speed")} and ");
                 E("wMoveSpeed", "P0");
-                T($" {Y("Movement Speed")}, but she can't control her movement or attacks: she chases and attacks the nearest enemy. " +
-                  $"Her {Y("basic attacks")} deal ");
+                T($" {Y("Movement Speed")}, but lose control of movement and attacks: chase and attack the nearest enemy. " +
+                  $"{Y("Basic attacks")} deal ");
                 E("wAttackDamage", "P0");
                 T(" damage");
                 if (s.cleaveRadius > 0f) T($" and hit enemies around the target (no {Y("Bleed")})");
@@ -185,7 +185,7 @@ namespace BriarMod
                 var n = new List<LocaleNode>();
                 void T(string t) => n.Add(new LocaleNode { type = LocaleNodeType.Text, textData = t });
                 void E(string f, string fmt) => n.Add(Expr("St_Briar_W::" + f, fmt));
-                T($"{Y("Briar")}'s next {Y("basic attack")} deals ");
+                T($"The next {Y("basic attack")} deals ");
                 E("wSnackDamage", "#,##0");
                 T($" bonus {Y("physical damage")} plus {N(s.snackMissingHpPercent)}% of the target's missing {Y("Health")} " +
                   $"({N(s.snackMonsterMultiplier)}% against monsters), and {Y("restores")} Health equal to ");

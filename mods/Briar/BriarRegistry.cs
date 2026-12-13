@@ -35,8 +35,8 @@ namespace BriarMod
         public const string QName = "St_Briar_Q";
         public const string SourcePassive = "St_D_Resolve"; // Vesper's Identity, cloned then emptied
         public const string PName = "St_Briar_P";          // Identity: Crimson Curse (logic in BriarPassive.cs)
-        public const string SourceW = "St_M_Charge";       // Vesper's Movement skill, cloned for its slot settings
-        public const string WName = "St_Briar_W";          // Movement slot: Blood Frenzy / Snack Attack (BriarW.cs)
+        public const string SourceW = "St_C_SwiftSlash";   // a common memory (forward dash), cloned for its settings
+        public const string WName = "St_Briar_W";          // common memory: Blood Frenzy / Snack Attack (BriarW.cs)
 
         // Our own GUIDs (never real Addressables keys) and Mirror assetIds 0x42524900+ ("BRI").
         // Every player must use the same values: never renumber without bumping the mod version.
@@ -123,8 +123,6 @@ namespace BriarMod
             AddToTypeList("_allHeroSkills", typeof(St_Briar_P));
             if (!db.excludedFromPoolObjects.Contains(PName)) db.excludedFromPoolObjects.Add(PName);
             AddToTypeList("_allSkills", typeof(St_Briar_W));
-            AddToTypeList("_allHeroSkills", typeof(St_Briar_W));
-            if (!db.excludedFromPoolObjects.Contains(WName)) db.excludedFromPoolObjects.Add(WName);
             if (!db.excludedFromPoolObjects.Contains(QName)) db.excludedFromPoolObjects.Add(QName);
             EnsureProfileEntries();
 
@@ -209,13 +207,15 @@ namespace BriarMod
             return st;
         }
 
-        // Movement slot "Blood Frenzy" (W): St_Briar_W, a clone of Vesper's Charge with 3 configs
+        // Common memory "Blood Frenzy" (W or E slot, any Traveler): St_Briar_W, a clone of SourceW with 3 configs
         // (0 = Blood Frenzy, 1 = Snack Attack recast, 2 = Snack pending). Nothing is spawned: BriarW does the work.
         private static St_Briar_W CreateW()
         {
-            St_Briar_W st = CloneAs<St_Briar_W>(DewResources.GetByShortTypeName<SkillTrigger>(SourceW), typeof(SkillTrigger), WAssetId);
-            st.rarity = Rarity.Character;
-            st.excludeFromPool = true;
+            St_Briar_W st = CloneAs<St_Briar_W>(DewResources.GetByShortTypeName<SkillTrigger>(SourceW) ?? DewResources.GetByShortTypeName<SkillTrigger>("St_M_Charge"),
+                typeof(SkillTrigger), WAssetId);
+            st.rarity = Rarity.Rare;         // in the run pool for every Traveler (DewPlayer: !excludeFromPool, not Character)
+            st.type = SkillType.Normal;
+            st.excludeFromPool = false;
             MethodInfo clone = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
             FieldInfo cd = typeof(TriggerConfig).GetField("_cooldownTime", BindingFlags.Instance | BindingFlags.NonPublic);
             FieldInfo mana = typeof(TriggerConfig).GetField("_manaCost", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -283,8 +283,6 @@ namespace BriarMod
             skill.loadoutQ = new[] { new AssetRef<SkillTrigger>(QPrefab) };
             // Identity: Crimson Curse replaces Vesper's Resolve / Mercy of El.
             skill.loadoutTrait = new[] { new AssetRef<SkillTrigger>(PassivePrefab) };
-            // Movement: Blood Frenzy (W) replaces Vesper's Charge (guide §9.1 option 1).
-            skill.loadoutMovement = new[] { new AssetRef<SkillTrigger>(WPrefab) };
             return hero;
         }
 

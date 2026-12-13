@@ -1,5 +1,7 @@
-// Briar's W, "Blood Frenzy" / recast "Snack Attack" (raw LoL mechanics). Placed on the Movement slot
-// (a Traveler has no W slot of its own: guide §9.1, option 1). Global namespace for the skill (Type.Name).
+// Briar's W, "Blood Frenzy" / recast "Snack Attack" (raw LoL mechanics), as a common MEMORY: found in the run
+// pool by any Traveler, equipped in the W or E slot (user's choice, 2026-12-13). Global namespace (Type.Name).
+// Works for every hero: attacks are hooked in Actor.DoBasicAttackHit (Patch_Actor_DoBasicAttackHit below);
+// Briar's own frenzy animations and frenzy mesh are only used when the wielder has Briar's model.
 //
 // State = St_Briar_W.currentConfigIndex (a SyncVar of the game, so every machine knows it, no new network code):
 //   0 = ready: cast = Blood Frenzy: costs % current HP, short dash in the aimed direction, then frenzy if an enemy
@@ -58,7 +60,7 @@ namespace BriarMod
 {
     public class BriarWSettings : ModConfig
     {
-        [Header("Blood Frenzy (W, emplacement Mouvement)")]
+        [Header("Blood Frenzy (souvenir commun, W ou E)")]
         [LabelText("Coût : % des PV actuels")] [Description("LoL : 5. Ne tue jamais.")]
         public float healthCostPercent = 5f;
         [LabelText("Distance du bond (m)")] [Description("LoL : bond court (~300 unités)")]
@@ -134,7 +136,12 @@ namespace BriarMod
                           $"cd {S.cooldownLevel1}({S.cooldownPerLevel:+0.##;-0.##}), snack {S.snackDamageLevel1}(+{S.snackDamagePerLevel}) +{S.snackMissingHpPercent}% missing HP, heal {S.snackHealLevel1}%(+{S.snackHealPerLevel})");
         }
 
-        public static St_Briar_W WOf(Entity e) => e is Hero h && h.Skill != null ? h.Skill.Movement as St_Briar_W : null;
+        // The memory in the W or E slot (null if the hero doesn't have it).
+        public static St_Briar_W WOf(Entity e)
+        {
+            if (!(e is Hero h) || h.Skill == null) return null;
+            return h.Skill.W as St_Briar_W ?? h.Skill.E as St_Briar_W;
+        }
         public static int StateOf(Entity e) { St_Briar_W w = WOf(e); return w != null ? w.currentConfigIndex : Ready; }
         public static bool IsFrenzied(Entity e) => StateOf(e) != Ready;
 
@@ -324,7 +331,7 @@ namespace BriarMod
         {
             Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
             St_Briar_W w = WOf(hero);
-            if (w == null) return hero == null ? "no hero" : $"no Blood Frenzy (Movement={hero.Skill?.Movement?.GetType().Name})";
+            if (w == null) return hero == null ? "no hero" : $"no Blood Frenzy (W={hero.Skill?.W?.GetType().Name}, E={hero.Skill?.E?.GetType().Name}; briar_w_give)";
             var sb = new StringBuilder($"W lvl {w.level} state={w.currentConfigIndex} charges=[{string.Join(",", w.currentCharges)}] " +
                                        $"cd={w.currentUnscaledCooldownTimes[0]:0.0}s AS={hero.Status.attackSpeedMultiplier:0.00}x MS={hero.Status.movementSpeedMultiplier:0.00}x");
             if (Active.TryGetValue(hero, out State st))
@@ -368,7 +375,25 @@ namespace BriarMod
         }
     }
 
-    // While frenzied, the player's own move / attack / stop inputs are ignored (Briar is forced to attack).
+    // Every hero's basic attack hit goes through here (server). Frenzied: damage x mult, then cleave / Snack Attack.
+    [HarmonyPatch(typeof(Actor), nameof(Actor.DoBasicAttackHit))]
+    internal static class Patch_Actor_DoBasicAttackHit
+    {
+        private static void Prefix(Entity from, bool isMain, ref float damage)
+        {
+            try { damage *= BriarW.BeforeAttackHit(from, isMain); }
+            catch (System.Exception e) { BriarLog.Error("W before-hit failed", e); }
+        }
+
+        private static void Postfix(Entity from, Entity to, bool isMain)
+        {
+            if (from == null || to == null || from.Status.hasBlind) return; // blinded: the attack missed, no hit
+            try { BriarW.AfterAttackHit(from, to, isMain); }
+            catch (System.Exception e) { BriarLog.Error("W after-hit failed", e); }
+        }
+    }
+
+    // While frenzied, the player's own move / attack / stop inputs are ignored (the wielder is forced to attack).
     [HarmonyPatch(typeof(ControlManager), "GetCharInputOfMove")]
     internal static class Patch_ControlManager_Move { private static bool Prefix() => !BriarW.IsFrenzied(DewPlayer.local != null ? DewPlayer.local.hero : null); }
 

@@ -170,7 +170,21 @@ namespace BriarMod
             }
         }
 
-        [ConsoleCommand("Briar: resets the cooldown of Blood Frenzy (W, Movement slot) (host only)", "briar_w_reset")]
+        [ConsoleCommand("Briar: gives you the Blood Frenzy memory in the W slot (host only)", "briar_w_give")]
+        private void WGiveCommand() => WGiveCommand("W");
+
+        [ConsoleCommand("Briar: gives you the Blood Frenzy memory in the given slot, W or E (host only), e.g. briar_w_give E", "briar_w_give")]
+        private void WGiveCommand(string slot)
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null || !Mirror.NetworkServer.active || BriarRegistry.WPrefab == null) { BriarLog.Warn("briar_w_give: needs a run, as host"); return; }
+            HeroSkillLocation loc = slot != null && slot.Trim().ToUpperInvariant() == "E" ? HeroSkillLocation.E : HeroSkillLocation.W;
+            St_Briar_W w = Dew.CreateSkillTrigger(BriarRegistry.WPrefab, hero.position, 1, DewPlayer.local);
+            hero.Skill.EquipSkill(loc, w, ignoreCanReplace: true);
+            BriarLog.Info($"briar_w_give: Blood Frenzy in {loc} of {hero.GetType().Name}");
+        }
+
+        [ConsoleCommand("Briar: resets the cooldown of the Blood Frenzy memory (host only)", "briar_w_reset")]
         private void WResetCommand()
         {
             St_Briar_W w = BriarW.WOf(DewPlayer.local != null ? DewPlayer.local.hero : null);
