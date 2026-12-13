@@ -73,7 +73,7 @@ Le moteur d'effets est `DewEffect` (`Dew.Core/DewEffect.cs`, 2 750 lignes) :
 | `texture` | `_BaseMap` (PNG à côté du `.tex`) | |
 | `texDiv: {c, l}` | Texture Sheet Animation (colonnes, lignes) | + `frameRate`/`startFrame` |
 | `texAddressModeBase: 3` | Wrap Mode **Clamp** 🔶 (sinon Repeat) | |
-| `birthUVOffset`, `particleUVScrollRate` | défilement d'UV : **non géré par URP Particles/Unlit** → petit script (Unity) / composant ajouté par le mod (jeu) | essentiel pour les traînées d'arme |
+| `birthUVOffset`, `particleUVScrollRate` | défilement d’UV : **non géré par URP Particles/Unlit** (ni par `Dew/Dew Particles Unlit`) : ils ignorent `_BaseMap_ST` ✅. On fait défiler les **UV d’une copie du maillage** (`BriarFxUvScroll`, Unity) ; le mod fera de même en jeu | essentiel pour les traînées d'arme |
 | `primitive: VfxPrimitiveMesh` (`.scb`) | Renderer en mode **Mesh** avec le maillage converti | les `.scb` doivent être fournis |
 | `erosionMapName` (dissolution) | non géré : approché par un fondu d'alpha | |
 | `textureMult` (2e texture multipliée) | non géré par Particles/Unlit : approché | |

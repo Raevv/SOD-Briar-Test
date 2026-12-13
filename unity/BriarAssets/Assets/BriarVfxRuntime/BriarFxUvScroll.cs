@@ -1,9 +1,9 @@
-// Scrolls the texture of a single-particle emitter like LoL's birthUVOffset + particleUVScrollRate
-// (URP Particles/Unlit has no UV scrolling). Preview only: in the game, the mod adds its own equivalent
-// (a bundle cannot reference this script, see docs/VFX_GUIDE.md §3).
+// Scrolls the texture of a single-particle mesh emitter like LoL's birthUVOffset + particleUVScrollRate.
+// URP Particles/Unlit (and the game's copy, Dew/Dew Particles Unlit) ignore _BaseMap_ST, so the scroll is
+// applied to the UVs of a per-instance copy of the particle mesh: it works with any shader.
+// Preview only: in the game the mod adds its own equivalent (a bundle cannot reference this script, docs/VFX_GUIDE.md §3).
 using UnityEngine;
 
-[ExecuteAlways]
 [RequireComponent(typeof(ParticleSystem))]
 public class BriarFxUvScroll : MonoBehaviour
 {
@@ -16,15 +16,13 @@ public class BriarFxUvScroll : MonoBehaviour
 
     private ParticleSystem _ps;
     private ParticleSystemRenderer _renderer;
-    private MaterialPropertyBlock _block;
-    private static readonly int BaseMapST = Shader.PropertyToID("_BaseMap_ST");
+    private Mesh _source, _copy;
+    private Vector2[] _baseUv, _uv;
 
-    private void OnEnable()
+    private void Awake()
     {
         _ps = GetComponent<ParticleSystem>();
         _renderer = GetComponent<ParticleSystemRenderer>();
-        _block ??= new MaterialPropertyBlock();
-        Apply(0f);
     }
 
     private void LateUpdate()
@@ -32,10 +30,28 @@ public class BriarFxUvScroll : MonoBehaviour
         if (_ps != null) Apply(_ps.time); // single burst at t=0: particle age = emitter time
     }
 
-    // Offset after 'age' seconds = start offset + integral of the scroll rate.
+    private void OnDestroy()
+    {
+        if (_copy == null) return;
+        if (_renderer != null && _source != null) _renderer.mesh = _source;
+        if (Application.isPlaying) Destroy(_copy); else DestroyImmediate(_copy);
+    }
+
+    // UVs after 'age' seconds = base UV * scale + (start offset + integral of the scroll rate).
     public void Apply(float age)
     {
-        if (_renderer == null) return;
+        if (_renderer == null) Awake();
+        if (_copy == null)
+        {
+            _source = _renderer.mesh;
+            if (_source == null) return;
+            _copy = Instantiate(_source);
+            _copy.name = _source.name + " (uv scroll)";
+            _copy.hideFlags = HideFlags.DontSave;
+            _baseUv = _source.uv;
+            _uv = new Vector2[_baseUv.Length];
+            _renderer.mesh = _copy;
+        }
         Vector2 off = uvOffset;
         const int steps = 32;
         float dt = age / steps;
@@ -45,8 +61,10 @@ public class BriarFxUvScroll : MonoBehaviour
             off.x += scrollU.Evaluate(t) * dt;
             off.y += scrollV.Evaluate(t) * dt;
         }
-        _renderer.GetPropertyBlock(_block);
-        _block.SetVector(BaseMapST, new Vector4(uvScale.x, flipV ? -uvScale.y : uvScale.y, off.x, off.y));
-        _renderer.SetPropertyBlock(_block);
+        float sy = flipV ? -uvScale.y : uvScale.y;
+        // computed in LoL's UV space (v down) then converted back (the .scb loader stores v' = 1 - v)
+        for (int i = 0; i < _uv.Length; i++)
+            _uv[i] = new Vector2(_baseUv[i].x * uvScale.x + off.x, 1f - ((1f - _baseUv[i].y) * sy + off.y));
+        _copy.uv = _uv;
     }
 }

@@ -23,7 +23,7 @@ Durée totale estimée : **0.3 s**.
 ## Conversion et approximations
 
 - **Maillage** : `.scb` lu par le générateur Unity (sommets ×0,01, X inversé comme le modèle 🔶). Il est modélisé dans le repère de Briar (pieds à l’origine, vers l’avant) : l’effet se pose à la racine du personnage et tourne avec lui. `rotation: 0 -180 0` est la rotation LoL d’origine ; appliquée telle quelle, elle mettait la traînée **derrière** Briar : le générateur ajoute 180° aux maillages (`MeshYawFix`, vérifié sur les captures du 2026-12-13).
-- **Défilement d’UV** (`uvOffset` + `uvScroll`) : c’est lui qui fait « courir » la griffure le long du maillage. URP Particles/Unlit ne le gère pas : un petit script (`BriarFxUvScroll`) décale la texture selon l’âge de la particule ; en jeu, le mod ajoutera le même comportement.
+- **Défilement d’UV** (`uvOffset` + `uvScroll`) : c’est lui qui fait « courir » la griffure le long du maillage. URP Particles/Unlit (comme le shader du jeu) ignore le décalage de texture du matériau : le script `BriarFxUvScroll` fait défiler les UV d’une copie du maillage selon l’âge de la particule ; en jeu, le mod ajoutera le même comportement.
 - **Fusion** : LoL `blendMode 1` = alpha, `4` = additif. Ordre de dessin = `order` (champ `pass` de LoL).
 - **Déclenchement** : la frame exacte vient de `animations/skin0.bin` (non fourni) ; on la cale à l’œil sur le coup de l’animation.
 
@@ -32,6 +32,7 @@ Durée totale estimée : **0.3 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-13 | « les traînées apparaissent sans animation » | Défilement appliqué aux UV du maillage (le shader ignorait le décalage de matériau) |
 
 ## Données (lues par le générateur Unity)
 
