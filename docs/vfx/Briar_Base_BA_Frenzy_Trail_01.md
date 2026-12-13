@@ -35,6 +35,7 @@ Durée totale estimée : **1 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-13 | « il y a des trails au dessus du personnage au lieu de l'endroit de l'impact » | maillage LoL modélisé plus haut que les traînées d'auto-attaque : émetteurs abaissés (`offset` Y) pour centrer l'arc vers 1,2 m |
 
 ## Données (lues par le générateur Unity)
 
@@ -60,6 +61,7 @@ emitter: Mid
   uvOffset: 0 -1
   uvScroll: 0=0 0
   doubleSided: true
+  offset: 0 -0.5 0  # abaissé (revue Unity 2026-12-13)
 
 emitter: GlowLead
   shape: mesh briar_base_frenzy_trail_atk1
@@ -78,6 +80,7 @@ emitter: GlowLead
   uvScroll: 0=0 0
   doubleSided: true
   textureMult: common_color-hold
+  offset: 0 -0.5 0  # abaissé (revue Unity 2026-12-13)
 
 emitter: Dark
   shape: mesh briar_base_frenzy_trail_atk1
@@ -95,6 +98,7 @@ emitter: Dark
   uvOffset: 0 -1
   uvScroll: 0=0 0
   doubleSided: true
+  offset: 0 -0.5 0  # abaissé (revue Unity 2026-12-13)
 
 emitter: Mid1
   shape: mesh briar_base_frenzy_trail_atk1
@@ -115,4 +119,5 @@ emitter: Mid1
   uvScale: 2 0.7
   doubleSided: true
   textureMult: briar_base_e_mouth_charge_alpha6b
+  offset: 0 -0.5 0  # abaissé (revue Unity 2026-12-13)
 ```

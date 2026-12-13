@@ -37,6 +37,7 @@ Durée totale estimée : **0.5 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-13 | « la trail entre les deux personnages est affichée constamment, sans être animée » | effet persistant voulu (lueur des dagues) ; dans la scène, il flottait à côté de la main : il est maintenant posé sur le vrai os du modèle, dagues de frénésie affichées |
 
 ## Données (lues par le générateur Unity)
 

@@ -38,6 +38,7 @@ Durée totale estimée : **1 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-13 | « trails au dessus du personnage » | entraves et contour abaissés de 1 m (LoL : 2 m, au-dessus de la tête une fois à l'échelle 1,25) |
 
 ## Données (lues par le générateur Unity)
 
@@ -68,7 +69,7 @@ emitter: Shackle_1
   velocityRandom: x=-1..1 z=0.2..1.3
   drag: 0 0 2
   acceleration: 0 -0.1 0
-  offset: 1 2 0  # Legacy emitOffset 100 200 0
+  offset: 1 1 0  # abaissé de 1 (revue Unity 2026-12-13) ; LoL Legacy emitOffset 100 200 0
 
 emitter: Shackle_2
   shape: mesh briar_base_w_shacklebit_2
@@ -91,7 +92,7 @@ emitter: Shackle_2
   velocityRandom: x=-1..1 z=0.2..1.3
   drag: 0 0 2
   acceleration: 0 -0.1 0
-  offset: 0 2 0  # Legacy emitOffset 0 200 0
+  offset: 0 1 0  # abaissé de 1 (revue Unity 2026-12-13) ; LoL Legacy emitOffset 0 200 0
 
 emitter: Shackle_3
   shape: mesh briar_base_w_shacklebit_3
@@ -114,7 +115,7 @@ emitter: Shackle_3
   velocityRandom: x=-1..1 z=0.2..1.3
   drag: 0 0 2
   acceleration: 0 -0.1 0
-  offset: -0.4 2 0.5  # Legacy emitOffset -40 200 50
+  offset: -0.4 1 0.5  # abaissé de 1 (revue Unity 2026-12-13) ; LoL Legacy emitOffset -40 200 50
 
 emitter: Shackle_4
   shape: mesh briar_base_w_shacklebit_1
@@ -137,7 +138,7 @@ emitter: Shackle_4
   velocityRandom: x=-1..1 z=0.2..1.3
   drag: 0 0 2
   acceleration: 0 -0.1 0
-  offset: -1 2 0.5  # Legacy emitOffset -100 200 50
+  offset: -1 1 0.5  # abaissé de 1 (revue Unity 2026-12-13) ; LoL Legacy emitOffset -100 200 50
 
 emitter: Shackle_5
   shape: mesh briar_base_w_shacklebit_2
@@ -160,7 +161,7 @@ emitter: Shackle_5
   velocityRandom: x=-1..1 z=0.2..1.3
   drag: 0 0 2
   acceleration: 0 -0.1 0
-  offset: 0.4 2 0.5  # Legacy emitOffset 40 200 50
+  offset: 0.4 1 0.5  # abaissé de 1 (revue Unity 2026-12-13) ; LoL Legacy emitOffset 40 200 50
 
 emitter: Shackle_6
   shape: mesh briar_base_w_shacklebit_3
@@ -183,7 +184,7 @@ emitter: Shackle_6
   velocityRandom: x=-1..1 z=0.2..1.3
   drag: 0 0 2
   acceleration: 0 -0.1 0
-  offset: -1 2 0  # Legacy emitOffset -100 200 0
+  offset: -1 1 0  # abaissé de 1 (revue Unity 2026-12-13) ; LoL Legacy emitOffset -100 200 0
 
 emitter: Outline_Noise
   shape: mesh briar_base_r_centeredge
@@ -199,7 +200,7 @@ emitter: Outline_Noise
   colorCurve: 0=1 1 1 1 | 0.5=1 1 1 0
   facing: local
   rotation: 90 0 0
-  offset: 0 1.8 0
+  offset: 0 0.8 0  # abaissé de 1 (revue Unity 2026-12-13)
   uvOffset: 0 -0.6
   uvScroll: 0=0 -1 | 0.5=0 -0.2
   uvScale: 3 0.9

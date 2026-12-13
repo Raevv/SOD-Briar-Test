@@ -43,6 +43,7 @@ Durée totale estimée : **1 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-13 | « il y a des trails au dessus du personnage au lieu de l'endroit de l'impact » | maillage LoL modélisé plus haut que les traînées d'auto-attaque : émetteurs abaissés (`offset` Y) pour centrer l'arc vers 1,2 m |
 
 ## Données (lues par le générateur Unity)
 
@@ -68,6 +69,7 @@ emitter: Vert_Base_L
   uvOffset: 0 -1
   uvScroll: 0=0 1.8
   doubleSided: true
+  offset: 0 -0.95 0  # abaissé (revue Unity 2026-12-13)
 
 emitter: Vert_2_Base_L
   shape: mesh briar_base_frenzy_trail_atk3
@@ -85,6 +87,7 @@ emitter: Vert_2_Base_L
   uvOffset: 0 -1
   uvScroll: 0=0 1.8
   doubleSided: true
+  offset: 0 -0.95 0  # abaissé (revue Unity 2026-12-13)
 
 emitter: Hori_Base_L
   shape: mesh briar_base_frenzy_trail_atk3_b
@@ -139,6 +142,7 @@ emitter: Vert_Glow_L
   uvScroll: 0=0 1.8
   doubleSided: true
   textureMult: common_color-hold
+  offset: 0 -0.95 0  # abaissé (revue Unity 2026-12-13)
 
 emitter: Hori_Glow_L
   shape: mesh briar_base_frenzy_trail_atk3_b
@@ -195,6 +199,7 @@ emitter: Vert_2_Glow_L
   uvScroll: 0=0 1.8
   doubleSided: true
   textureMult: common_color-hold
+  offset: 0 -0.95 0  # abaissé (revue Unity 2026-12-13)
 
 emitter: Vert_Dark_L
   shape: mesh briar_base_frenzy_trail_atk3
@@ -212,6 +217,7 @@ emitter: Vert_Dark_L
   uvOffset: 0 -1
   uvScroll: 0=0 1.8
   doubleSided: true
+  offset: 0 -0.95 0  # abaissé (revue Unity 2026-12-13)
 
 emitter: Hori_Dark_L
   shape: mesh briar_base_frenzy_trail_atk3_b
@@ -265,4 +271,5 @@ emitter: Vert_2_Dark_L
   uvOffset: 0 -1
   uvScroll: 0=0 1.8
   doubleSided: true
+  offset: 0 -0.95 0  # abaissé (revue Unity 2026-12-13)
 ```

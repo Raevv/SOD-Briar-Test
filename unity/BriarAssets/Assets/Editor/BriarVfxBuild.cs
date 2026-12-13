@@ -605,9 +605,26 @@ public static class BriarVfxBuild
                     // "bone <Name>": in game, on that bone of Briar's model; the preview mannequin has no bones,
                     // so the effect sits where her hands are (R_ = her right = +X here, L_ = -X; others: chest)
                     string bone = s.attach.Substring(5);
-                    float side = bone.StartsWith("R_") ? 1 : bone.StartsWith("L_") ? -1 : 0;
-                    inst.transform.SetParent(station, false);
-                    inst.transform.localPosition = side != 0 ? new Vector3(0.3f * side, 0.95f, 0.25f) : new Vector3(0, 1.1f, 0);
+                    Transform b = station.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == bone);
+                    if (b != null)
+                    {
+                        // the preview model is Briar's real model: put the FX on the real bone, world scale kept,
+                        // and show her frenzy look (HeadFrenzy + FrenzyDaggers, as BriarW.ClientTick does in game)
+                        Vector3 world = inst.transform.localScale;
+                        inst.transform.SetParent(b, false);
+                        Vector3 ls = b.lossyScale;
+                        inst.transform.localScale = new Vector3(world.x / ls.x, world.y / ls.y, world.z / ls.z);
+                        foreach (Transform t in station.GetComponentsInChildren<Transform>(true))
+                            if (t.name == "FrenzyDaggers" || t.name == "HeadFrenzy") t.gameObject.SetActive(true);
+                            else if (t.name == "HeadBase") t.gameObject.SetActive(false);
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[BriarVfx] bone '{bone}' not found on the preview model: placed by hand");
+                        float side = bone.StartsWith("R_") ? 1 : bone.StartsWith("L_") ? -1 : 0;
+                        inst.transform.SetParent(station, false);
+                        inst.transform.localPosition = side != 0 ? new Vector3(0.3f * side, 0.95f, 0.25f) : new Vector3(0, 1.1f, 0);
+                    }
                 }
                 else inst.transform.SetParent(station, false);
                 fx.Add(inst);
