@@ -192,6 +192,7 @@ namespace BriarMod
             Active[hero] = st;
             w.SetCharge(Frenzy, 1);
             w.currentConfigIndex = Frenzy;
+            w.fillAmount = 1f;
             hero.Control.Attack(target, true);
             BriarLog.Info($"W frenzy start on {target.GetType().Name}: AS +{st.bonus.attackSpeedPercentage:0}%, MS +{st.bonus.movementSpeedPercentage:0}%, {S.frenzyDuration}s");
         }
@@ -205,7 +206,7 @@ namespace BriarMod
                 if (st.bonus != null) hero.Status.RemoveStatBonus(st.bonus);
                 if (!hero.IsNullInactiveDeadOrKnockedOut()) hero.Control.Attack(null, false);
             }
-            if (st.w != null) { st.w.currentConfigIndex = Ready; StartCooldown(st.w); }
+            if (st.w != null) { st.w.fillAmount = 0f; st.w.currentConfigIndex = Ready; StartCooldown(st.w); }
             BriarLog.Info($"W frenzy end ({why})");
         }
 
@@ -255,6 +256,7 @@ namespace BriarMod
                 else if (Time.time >= st.endTime) reason = "duration";
                 else
                 {
+                    if (st.w != null) st.w.fillAmount = Mathf.Clamp01((st.endTime - Time.time) / Mathf.Max(0.01f, S.frenzyDuration)); // golden ring = time left (synced)
                     Entity t = FindTarget(hero, st.target);
                     if (t == null) reason = "no target";
                     else if (t != st.target || hero.Control.attackTarget != t)
