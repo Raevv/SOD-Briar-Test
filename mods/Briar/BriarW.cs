@@ -357,9 +357,13 @@ namespace BriarMod
                 bool frenzied = IsFrenzied(hero);
                 if (RunState.TryGetValue(anim, out bool was) && was == frenzied) continue;
                 AnimationClip clip = BriarModel.Clip(frenzied ? "Run_Frenzya" : "Run_Base");
-                if (clip == null) continue;
-                foreach (var t in RunTypes) anim.ReplaceAnimationLocal(t, clip);
+                if (clip != null) foreach (var t in RunTypes) anim.ReplaceAnimationLocal(t, clip);
+                // Frenzy head and daggers (LoL swaps these submeshes while frenzied).
+                Mesh mesh = BriarModel.GetMesh(frenzied ? "Briar_Mesh_Frenzy" : "Briar_Mesh_Normal");
+                SkinnedMeshRenderer smr = anim.animator.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                if (mesh != null && smr != null && smr.sharedMesh != mesh) smr.sharedMesh = mesh;
                 RunState[anim] = frenzied;
+                if (frenzied || was) BriarLog.Info($"W look: {(frenzied ? "frenzy" : "normal")} (run {clip?.name}, mesh {mesh?.name ?? "missing"})");
             }
         }
     }

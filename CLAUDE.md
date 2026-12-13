@@ -57,7 +57,7 @@ L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi
 .\tools\build-assets.ps1               # Unity 6000.0.77f1 batchmode -> mods/Briar/assets/briar.bundle (projet unity/BriarAssets fermé dans l'éditeur)
 .\tools\build-vfx.ps1                 # Unity batchmode : fiches docs/vfx -> prefabs + scène VFX_Preview + captures + mods/Briar/assets/briar_vfx.bundle (Unity Hub ouvert pour la licence, projet fermé)
 ```
-`briar.bundle` est un fichier généré (non versionné) : sur un clone neuf, copier `assets-source/briar.glb` dans `unity/BriarAssets/Assets/LoL/`, lancer `build-assets` puis `deploy -Mod Briar`.
+`briar.bundle` est un fichier généré (non versionné) : `build-assets` copie lui-même `assets-source/briar.glb` (export complet, avec `HeadFrenzy`/`FrenzyDaggers`) dans `unity/BriarAssets/Assets/LoL/` s'il a changé, puis `deploy -Mod Briar`.
 Changer une durée d'animation ou un clip de sort = modifier `BriarAnimations.cs` puis `deploy -Build` (pas besoin de rebuild Unity) ; ajouter un clip ou une fusion = `BriarBuild.cs` puis `build-assets` + `deploy`.
 Si PowerShell refuse les scripts (« running scripts is disabled », réglage par défaut de Windows) : utiliser les raccourcis `tools\build.cmd`, `tools\deploy.cmd`, `tools\log.cmd` (mêmes arguments, autorisation pour cet appel seulement), ou `Set-ExecutionPolicy -Scope Process Bypass` dans la fenêtre.
 

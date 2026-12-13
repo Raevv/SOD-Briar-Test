@@ -70,8 +70,58 @@ public static class BriarBuild
         ("Crit_Frenzy", new[] { "Crit_Frenzy_B", "Crit_Frenzy_A" }),
     };
 
+    // assets-source/briar.glb (exported with every submesh, incl. HeadFrenzy and FrenzyDaggers) is copied to
+    // Assets/LoL/briar.glb when it differs, so a new export only needs to replace the file in assets-source.
+    private static readonly string[] GlbSources = { "../../../assets-source/briar.glb" };
+
+    // W Blood Frenzy look (LoL skin0: initialSubmeshToHide = "HeadFrenzy FrenzyDaggers"; while frenzied the head
+    // and the shackle blades are swapped: ShackleBlades and FrenzyDaggers sit at the same place in the glb).
+    // Two copies of the mesh, same submeshes and materials, the hidden ones with no triangles. The mod swaps them.
+    public const string MeshNormalName = "Briar_Mesh_Normal", MeshFrenzyName = "Briar_Mesh_Frenzy";
+    private static readonly string[] HiddenNormal = { "HeadFrenzy", "FrenzyDaggers" };
+    private static readonly string[] HiddenFrenzy = { "HeadBase", "ShackleBlades" };
+
+    private static void CopyGlbSource()
+    {
+        foreach (string rel in GlbSources)
+        {
+            string src = Path.GetFullPath(Path.Combine(Application.dataPath, rel));
+            if (!File.Exists(src)) continue;
+            string dst = Path.GetFullPath(Path.Combine(Application.dataPath, "LoL/briar.glb"));
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            if (!File.Exists(dst) || new FileInfo(dst).Length != new FileInfo(src).Length)
+            {
+                File.Copy(src, dst, true);
+                AssetDatabase.ImportAsset(GlbPath, ImportAssetOptions.ForceUpdate);
+                Debug.Log("[BriarBuild] model source: " + src);
+            }
+            return;
+        }
+    }
+
+    private static Mesh SaveMeshVariant(Mesh src, Material[] mats, string[] hidden, string name)
+    {
+        Mesh m = Object.Instantiate(src);
+        m.name = name;
+        List<string> hid = new List<string>();
+        for (int i = 0; i < m.subMeshCount && i < mats.Length; i++)
+        {
+            string matName = mats[i] != null ? mats[i].name.Replace("Briar_", "") : "";
+            if (System.Array.IndexOf(hidden, matName) < 0) continue;
+            m.SetTriangles(new int[0], i);
+            hid.Add(matName);
+        }
+        string path = $"{GeneratedDir}/{name}.asset";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(m, path);
+        AssetImporter.GetAtPath(path).assetBundleName = BundleName;
+        Debug.Log($"[BriarBuild] {name}: {m.subMeshCount} submeshes, hidden: {string.Join(", ", hid)}");
+        return m;
+    }
+
     private static void BuildBriarModel()
     {
+        CopyGlbSource();
         GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(GlbPath);
         if (glb == null) { Debug.Log("[BriarBuild] " + GlbPath + " not found: Briar model skipped (mannequin only)"); return; }
         foreach (string f in new[] { "Assets/LoL", GeneratedDir, GeneratedDir + "/Anim", GeneratedDir + "/Materials" })
@@ -135,7 +185,16 @@ public static class BriarBuild
                 mats[i] = m;
             }
             r.sharedMaterials = mats;
-            if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true; // LoL bounds can be tight
+            if (r is SkinnedMeshRenderer smr)
+            {
+                smr.updateWhenOffscreen = true; // LoL bounds can be tight
+                if (smr.sharedMesh != null && mats.Any(x => x != null && x.name == "Briar_HeadFrenzy"))
+                {
+                    Mesh normal = SaveMeshVariant(smr.sharedMesh, mats, HiddenNormal, MeshNormalName);
+                    SaveMeshVariant(smr.sharedMesh, mats, HiddenFrenzy, MeshFrenzyName);
+                    smr.sharedMesh = normal;
+                }
+            }
         }
         Animator animator = root.GetComponent<Animator>() ?? root.AddComponent<Animator>();
         animator.applyRootMotion = false;
