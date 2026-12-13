@@ -70,6 +70,18 @@ namespace BriarMod
         }
     }
 
+    // Briar's star icons in full colour (list, loadout slots, details), not tinted with the tab colour.
+    [HarmonyPatch(typeof(UI_StarIcon), nameof(UI_StarIcon.Setup))]
+    internal static class Patch_UI_StarIcon_Setup
+    {
+        private static void Postfix(UI_StarIcon __instance, StarEffect s)
+        {
+            if (s == null || !s.GetType().Name.StartsWith(BriarLoadout.StarPrefix, System.StringComparison.Ordinal)) return;
+            try { SodLol.LolStarSetup.ShowFullColour(__instance, s); }
+            catch (System.Exception e) { BriarLog.Warn("star icon colour: " + e.Message); }
+        }
+    }
+
     [HarmonyPatch(typeof(Dew), nameof(Dew.IsSkinIncludedInGame))]
     internal static class Patch_Dew_IsSkinIncludedInGame
     {

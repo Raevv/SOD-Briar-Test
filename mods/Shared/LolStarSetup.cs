@@ -78,6 +78,21 @@ namespace SodLol
             return s;
         }
 
+        // The game tints star icons with the tab colour (made for its white glyphs): our full-colour LoL icons
+        // turn reddish. Call after UI_StarIcon.Setup: full colour (white tint) on the bright parts, the dark
+        // background of a locked star is kept. Same idea as richie's mods.
+        public static void ShowFullColour(UI_StarIcon ui, StarEffect s)
+        {
+            if (ui == null || s == null || s.starIcon == null) return;
+            foreach (UnityEngine.UI.Image img in new[] { ui.iconFillMask, ui.iconFill, ui.iconBg })
+            {
+                if (img == null) continue;
+                img.sprite = s.starIcon;
+                Color c = img.color;
+                if (Mathf.Max(c.r, Mathf.Max(c.g, c.b)) > 0.22f) img.color = new Color(1f, 1f, 1f, c.a);
+            }
+        }
+
         public static void UnloadIcons()
         {
             foreach (Sprite s in Icons.Values)
