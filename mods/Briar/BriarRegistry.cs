@@ -176,6 +176,8 @@ namespace BriarMod
             BriarVfx.ReplaceAttackVisuals(crit, "Briar_Base_Crit_Attack_Hit_01");
             BriarVfx.AddFrenzyHitSlots(hit);  // W Blood Frenzy impacts (Ai_Briar_Attack.OnHit picks the slot)
             BriarVfx.AddFrenzyHitSlots(crit);
+            BriarSfx.WireAttack(hit);          // sounds (docs/sfx): after the frenzy slots, which keep Vesper's hit sound for now
+            BriarSfx.WireAttack(crit);
 
             At_Briar_Attack trigger = CloneAs<At_Briar_Attack>(DewResources.GetByShortTypeName<AttackTrigger>(SourceAttackTrigger), typeof(AttackTrigger), AttackTriggerAssetId);
             // Point each config at our instances: config 0 = normal, config 1 = crit (AttackTrigger.UpdateConfigIndexForCrit).

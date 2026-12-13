@@ -418,7 +418,9 @@ namespace BriarMod
             DewAnimationClip resolved = BriarAnimations.ConvertedFor(__instance, clip); // the frenzy variant really played (Convert(clip) alone = normal clip, in-game test 2026-12-13)
             if (resolved?.entries == null || resolved.entries.Length == 0) return;
             DewAnimationEntry e = resolved.entries[Mathf.Clamp(index, 0, resolved.entries.Length - 1)];
-            if (e?.rawClip != null) BriarVfx.RecordClip(__instance, e.rawClip.name);
+            if (e?.rawClip == null) return;
+            BriarVfx.RecordClip(__instance, e.rawClip.name);
+            BriarSfx.OnAbilityClip(__instance, e.rawClip.name); // attack whoosh (every machine)
         }
     }
 }
