@@ -403,7 +403,7 @@ namespace BriarMod
         private static void Postfix(EntityAnimation __instance, DewAnimationClip clip, int index)
         {
             if (clip == null || !BriarAnimations.IsBriarAnimator(__instance)) return;
-            DewAnimationClip resolved = BriarAnimations.Convert(clip);
+            DewAnimationClip resolved = BriarAnimations.ConvertedFor(__instance, clip); // the frenzy variant really played (Convert(clip) alone = normal clip, in-game test 2026-12-13)
             if (resolved?.entries == null || resolved.entries.Length == 0) return;
             DewAnimationEntry e = resolved.entries[Mathf.Clamp(index, 0, resolved.entries.Length - 1)];
             if (e?.rawClip != null) BriarVfx.RecordClip(__instance, e.rawClip.name);
