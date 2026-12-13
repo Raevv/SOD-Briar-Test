@@ -22,6 +22,8 @@ public static class BriarVfxBuild
     const string GenDir = Root + "/Generated";
     const string PrefabDir = Root + "/Prefabs";
     const string ScenePath = Root + "/VFX_Preview.unity";
+    const string BundleSrcDir = Root + "/Bundle";
+    static string ModAssetsDir => Path.Combine(RepoRoot, "mods", "Briar", "assets");
     const string BriarModelPath = "Assets/LoL/Generated/Briar_Model.prefab";
     const float LolToUnity = 0.01f;
     // LoL mesh particles (swipes) are modelled facing +Z like the converted model, but LoL rotates them by
@@ -47,6 +49,7 @@ public static class BriarVfxBuild
             BuildScene();
             CheckScene();
             Capture();
+            BuildBundle();
             EditorApplication.Exit(0);
         }
         catch (Exception e)
@@ -159,7 +162,7 @@ public static class BriarVfxBuild
         string path = $"{PrefabDir}/{s.effect}.prefab";
         PrefabUtility.SaveAsPrefabAsset(root, path);
         UnityEngine.Object.DestroyImmediate(root);
-        AssetImporter.GetAtPath(path).assetBundleName = BundleName;
+        AssetImporter.GetAtPath(path).assetBundleName = ""; // preview prefab; the bundle gets stripped copies (BuildBundle)
     }
 
     static void BuildEmitter(Sheet s, Emitter e, GameObject go, int orderRank)
@@ -686,6 +689,52 @@ public static class BriarVfxBuild
         }
         cam.targetTexture = null;
         RenderTexture.active = null;
+    }
+
+    // ------------------------------------------------------------------ asset bundle for the mod
+    // The game cannot resolve BriarFxUvScroll (a script of this Unity project): the bundle gets copies of the
+    // prefabs without it, and its settings go to briar_vfx_uv.txt, read by the mod (BriarVfx.cs), one line per emitter:
+    //   prefab|emitter|offU offV|scaleU scaleV|flipV|lifetime|t=u v;t=u v;...
+    [MenuItem("Briar/VFX/Build bundle")]
+    public static void BuildBundle()
+    {
+        EnsureFolder(BundleSrcDir);
+        var assets = new List<string>();
+        var uvLines = new List<string>();
+        foreach (string src in Directory.GetFiles(Path.Combine(RepoRoot, "unity", "BriarAssets", PrefabDir), "*.prefab"))
+        {
+            string name = Path.GetFileNameWithoutExtension(src);
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}/{name}.prefab"));
+            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            foreach (var uv in go.GetComponentsInChildren<BriarFxUvScroll>(true))
+            {
+                var keys = uv.scrollU.keys.Select(k => k.time).Union(uv.scrollV.keys.Select(k => k.time)).OrderBy(t => t)
+                    .Select(t => $"{t.ToString(CultureInfo.InvariantCulture)}={uv.scrollU.Evaluate(t).ToString(CultureInfo.InvariantCulture)} {uv.scrollV.Evaluate(t).ToString(CultureInfo.InvariantCulture)}");
+                uvLines.Add(string.Join("|", name, uv.name,
+                    $"{uv.uvOffset.x.ToString(CultureInfo.InvariantCulture)} {uv.uvOffset.y.ToString(CultureInfo.InvariantCulture)}",
+                    $"{uv.uvScale.x.ToString(CultureInfo.InvariantCulture)} {uv.uvScale.y.ToString(CultureInfo.InvariantCulture)}",
+                    uv.flipV ? "1" : "0", uv.lifetime.ToString(CultureInfo.InvariantCulture), string.Join(";", keys)));
+                UnityEngine.Object.DestroyImmediate(uv);
+            }
+            string dst = $"{BundleSrcDir}/{name}.prefab";
+            PrefabUtility.SaveAsPrefabAsset(go, dst);
+            UnityEngine.Object.DestroyImmediate(go);
+            assets.Add(dst);
+        }
+        string txt = $"{BundleSrcDir}/briar_vfx_uv.txt";
+        File.WriteAllText(Path.Combine(RepoRoot, "unity", "BriarAssets", txt), string.Join("\n", uvLines));
+        AssetDatabase.ImportAsset(txt, ImportAssetOptions.ForceUpdate);
+        assets.Add(txt);
+
+        string outDir = Path.Combine(RepoRoot, "unity", "BriarAssets", "Build", "vfx");
+        Directory.CreateDirectory(outDir);
+        var build = new AssetBundleBuild { assetBundleName = BundleName, assetNames = assets.ToArray() };
+        var manifest = BuildPipeline.BuildAssetBundles(outDir, new[] { build }, BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneWindows64);
+        if (manifest == null) throw new Exception("BuildAssetBundles failed");
+        Directory.CreateDirectory(ModAssetsDir);
+        string bundle = Path.Combine(ModAssetsDir, BundleName + ".bundle");
+        File.Copy(Path.Combine(outDir, BundleName), bundle, true);
+        Log($"bundle built: {bundle} ({new FileInfo(bundle).Length / 1024} KB), {assets.Count} assets, {uvLines.Count} UV-scroll emitters");
     }
 
     static void EnsureFolder(string path)

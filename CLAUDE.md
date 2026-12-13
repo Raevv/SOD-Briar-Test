@@ -44,6 +44,7 @@ L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi
 .\tools\log.ps1                        # fin du Player.log filtrée (erreurs, [DewMod], [NomDuMod])
 .\tools\log.ps1 -Follow                # suivi en direct ; -All sans filtre ; -Extra 'regex'
 .\tools\build-assets.ps1               # Unity 6000.0.77f1 batchmode -> mods/Briar/assets/briar.bundle (projet unity/BriarAssets fermé dans l'éditeur)
+.\tools\build-vfx.ps1                 # Unity batchmode : fiches docs/vfx -> prefabs + scène VFX_Preview + captures + mods/Briar/assets/briar_vfx.bundle (Unity Hub ouvert pour la licence, projet fermé)
 ```
 `briar.bundle` est un fichier généré (non versionné) : sur un clone neuf, copier `assets-source/briar.glb` dans `unity/BriarAssets/Assets/LoL/`, lancer `build-assets` puis `deploy -Mod Briar`.
 Changer une durée d'animation ou un clip de sort = modifier `BriarAnimations.cs` puis `deploy -Build` (pas besoin de rebuild Unity) ; ajouter un clip ou une fusion = `BriarBuild.cs` puis `build-assets` + `deploy`.
@@ -63,6 +64,7 @@ mods/                 mes mods (un dossier = un mod : *.csproj, *.cs, about/meta
     Hero_Briar.cs, BriarAttack.cs, BriarQ.cs   classes du héros, de l'attaque, du Q
     BriarModel.cs         bundle, remplacement du modèle, conversion vers le shader Dew/Dew Entity, clips de base
     BriarAnimations.cs    animations de sorts (patch ResolveAbilityClip : table Pick, durées FixedDuration)
+    BriarVfx.cs           VFX (bundle briar_vfx, défilement d'UV, commandes briar_fx / briar_fx_shader) ; voir docs/VFX_GUIDE.md
     BriarRewardFix.cs, BriarDump.cs, BriarLog.cs
     assets/briar.bundle   généré par build-assets (non versionné)
 unity/BriarAssets/    projet Unity 6000.0.77f1 (URP 17.0.4, glTFast 6.22.0)

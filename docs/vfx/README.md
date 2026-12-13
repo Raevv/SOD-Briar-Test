@@ -15,9 +15,9 @@ Animations d’attaque réellement jouées par le mod (`mods/Briar/BriarAnimatio
 
 | FX (animation) | Traînée (sur Briar) | Impact (sur la cible) | Statut |
 |---|---|---|---|
-| `Attack1_AB` | [BA_Swipe_01](Briar_Base_BA_Swipe_01.md) | [Basic_Attack_Hit_01](Briar_Base_Basic_Attack_Hit_01.md) | à revoir dans Unity |
-| `Attack2_AB` | [BA_Swipe_02](Briar_Base_BA_Swipe_02.md) | [Basic_Attack_Hit_01](Briar_Base_Basic_Attack_Hit_01.md) | à revoir dans Unity |
-| `Crit` | [BA_Swipe_Crit_01](Briar_Base_BA_Swipe_Crit_01.md) | [Crit_Attack_Hit_01](Briar_Base_Crit_Attack_Hit_01.md) | à revoir dans Unity |
+| `Attack1_AB` | [BA_Swipe_01](Briar_Base_BA_Swipe_01.md) | [Basic_Attack_Hit_01](Briar_Base_Basic_Attack_Hit_01.md) | ✅ validé dans Unity (2026-12-13) |
+| `Attack2_AB` | [BA_Swipe_02](Briar_Base_BA_Swipe_02.md) | [Basic_Attack_Hit_01](Briar_Base_Basic_Attack_Hit_01.md) | ✅ validé dans Unity (2026-12-13) |
+| `Crit` | [BA_Swipe_Crit_01](Briar_Base_BA_Swipe_Crit_01.md) | [Crit_Attack_Hit_01](Briar_Base_Crit_Attack_Hit_01.md) | ✅ validé dans Unity (2026-12-13) |
 
 Le champ `anims` de chaque fiche dit à quelle(s) animation(s) l’effet appartient. Si le mod joue un jour une
 autre animation d’attaque, on ajoute sa fiche (`tools/LolVfx`, ex. `BA_Swipe_03`) et le FX correspondant.

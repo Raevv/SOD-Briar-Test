@@ -13,6 +13,7 @@ namespace BriarMod
             BriarLog.Info($"Loading {mod.metadata.id} v{mod.metadata.modVer} from {mod.path}");
             harmony.PatchAll(typeof(BriarModBehaviour).Assembly);
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
+            BriarVfx.Load(mod.path);   // assets/briar_vfx.bundle, built by tools/build-vfx.ps1
             BriarRegistry.ModPath = mod.path;
             BriarRegistry.CoroutineHost = this;
             StartCoroutine(BriarRegistry.RegisterWhenReady());
@@ -30,6 +31,7 @@ namespace BriarMod
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             if (BriarRegistry.CoroutineHost == this) BriarRegistry.CoroutineHost = null;
             BriarRegistry.Unregister();
+            BriarVfx.Unload();
             harmony.UnpatchAll(harmony.Id); // only our patches (see HelloMod)
             BriarLog.Info("Unloaded.");
         }
@@ -44,6 +46,20 @@ namespace BriarMod
         private void ModelCommand()
         {
             BriarDump.DumpLiveModels();
+        }
+
+        [ConsoleCommand("Briar: plays the 3 attack FX (Attack1, Attack2, Crit) on your hero, 1.5 s apart (test)", "briar_fx")]
+        private void FxCommand()
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null) { BriarLog.Warn("briar_fx: no hero (start a run first)"); return; }
+            StartCoroutine(BriarVfx.PlayAll(hero));
+        }
+
+        [ConsoleCommand("Briar: switches the FX shader between the bundle's (URP) and the game's (Dew/Dew Particles Unlit)", "briar_fx_shader")]
+        private void FxShaderCommand()
+        {
+            BriarVfx.SetGameShader(!BriarVfx.UsingGameShader);
         }
 
         [ConsoleCommand("Briar: registration status", "briar_status")]
