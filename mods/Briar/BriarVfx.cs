@@ -290,8 +290,13 @@ namespace BriarMod
             {
                 GameObject slot = Object.Instantiate(inst.fxHitMain, inst.fxHitMain.transform.parent, false);
                 slot.name = "Hit_" + fx.impact;
-                foreach (Transform child in slot.GetComponentsInChildren<Transform>(true))
-                    if (child != slot.transform && child.name.StartsWith("Briar_Base_")) Object.DestroyImmediate(child.gameObject);
+                // our normal impact is a direct child (AddNetworkedEffect); destroying it also destroys its own children,
+                // so only direct children are visited (a deep list kept destroyed objects: registration failed, 2026-12-13)
+                for (int c = slot.transform.childCount - 1; c >= 0; c--)
+                {
+                    Transform child = slot.transform.GetChild(c);
+                    if (child.name.StartsWith("Briar_Base_")) Object.DestroyImmediate(child.gameObject);
+                }
                 AddNetworkedEffect(slot, fx.impact, attachToEntity: true);
             }
             BriarLog.Info($"VFX: {inst.name}: {FrenzyFx.Length} frenzy hit slots added");
