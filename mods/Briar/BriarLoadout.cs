@@ -152,7 +152,8 @@ namespace BriarMod
                 StarEffect template = DewResources.GetByShortTypeName<StarEffect>(LolStarSetup.TemplateFor(def.type))
                                       ?? DewResources.GetByShortTypeName<StarEffect>("Se_Star_D_CritChance");
                 var star = (StarEffect)cloneAs(template, typeof(StarEffect), s.type, id);
-                Sprite icon = def.icon != null ? LolStarSetup.LoadIcon(IconDir, def.icon) : BriarModel.GetIcon("briarw");
+                Sprite icon = def.icon != null ? LolStarSetup.LoadIcon(IconDir, def.icon)
+                    : (BriarModel.GetIcon("briarw") ?? BriarRegistry.WPrefab?.configs[0].triggerIcon); // Blood Frenzy's icon
                 LolStarSetup.Configure(star, def.type, def.maxLevel, def.requiredLevel, def.price, icon);
                 register($"local.sodmodding.briar.star.{s.type.Name}.v1", s.type.Name, s.type, star.gameObject, id);
             }
@@ -160,6 +161,19 @@ namespace BriarMod
             BriarLog.Info($"{Stars.Length} Briar stars registered (icons from {IconDir}: {(Directory.Exists(IconDir) ? "found" : "MISSING")})");
             LolStarSave.Reset();
             LolStarSave.Restore(SavePath, StarPrefix, BriarLog.Info);
+            EnsureProfile();
+        }
+
+        // The lobby reads DewSave.profileMain.newStars[<star>] without checking (KeyNotFoundException = broken
+        // star list: wrong tabs, items in the common group). The game drops our entries when it loads the profile.
+        public static int EnsureProfile()
+        {
+            DewProfile p = DewSave.profileMain;
+            if (p == null) return 0;
+            int added = 0;
+            foreach ((Type type, string _) s in Stars)
+                if (!p.newStars.ContainsKey(s.type.Name)) { p.newStars[s.type.Name] = new DewProfile.StarData(); added++; }
+            return added;
         }
 
         public static bool StarTypesMissing() => !Dew.allStarTypes.Contains(typeof(Se_Star_Briar_D_Conqueror));

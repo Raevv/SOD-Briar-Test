@@ -494,6 +494,7 @@ namespace BriarMod
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_W))) { missing.Add("Dew._allSkills(W)"); AddToTypeList("_allSkills", typeof(St_Briar_W)); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_Flash))) { missing.Add("Dew._allSkills(Flash)"); AddToTypeList("_allSkills", typeof(St_Briar_Flash)); AddToTypeList("_allSkills", typeof(St_Briar_Ghost)); }
             if (BriarLoadout.StarTypesMissing()) { missing.Add("Dew._allStarTypes"); BriarLoadout.ReaddStarTypes(); }
+            if (BriarLoadout.EnsureProfile() > 0) missing.Add("profile.newStars");
             DewProfile p = DewSave.profileMain;
             if (p != null && (!p.heroes.TryGetValue(HeroName, out DewProfile.UnlockData u) || u == null || u.status == UnlockStatus.Locked
                               || p.preferredGameSettings.Values.Any(s => s != null && (s.heroSelectedLoadoutIndex == null || !s.heroSelectedLoadoutIndex.ContainsKey(HeroName)))))
