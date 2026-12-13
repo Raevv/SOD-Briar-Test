@@ -86,7 +86,7 @@ public static class BriarVfxBuild
         "shape", "texture", "blend", "order", "emitterDuration", "delay", "burst", "rate", "countRandom",
         "lifetime", "lifetimeRandom", "linger", "size", "sizeRandom", "sizeCurve", "color", "colorRandom", "colorCurve",
         "facing", "rotation", "rotationRandom", "spin", "velocity", "velocityRandom", "drag", "acceleration", "offset", "spawn",
-        "flipbook", "uvOffset", "uvScroll", "uvScale", "flipV", "wrap", "doubleSided", "erosion", "textureMult",
+        "flipbook", "uvOffset", "uvScroll", "uvScale", "flipV", "wrap", "doubleSided", "erosion", "textureMult", "ground",
     };
     // Keys copied from LoL for the record but not (fully) reproduced: no warning, see the sheet's notes.
     public static readonly HashSet<string> InfoOnlyKeys = new HashSet<string> { "linger", "acceleration", "erosion" };
@@ -294,6 +294,12 @@ public static class BriarVfxBuild
         {
             float[] o = Fs(e.Get("offset"));
             go.transform.localPosition = new Vector3(-o[0], o[1], o[2]);
+        }
+        // ground: true = LoL decal / ArbitraryQuad laid on the ground: the emitter is turned 90° on X (use with facing: local,
+        // the quad then faces the transform: flat). Absent key: nothing changes (signature, docs/VFX_GUIDE.md §6.3).
+        if (e.Get("ground") == "true")
+        {
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
         }
         if (e.Has("drag"))
         {
