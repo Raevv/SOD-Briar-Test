@@ -208,3 +208,33 @@ namespace BriarMod
         }
     }
 }
+
+namespace BriarMod
+{
+    // The game's hit/heal feedback sounds (FeedbackManager: dealDmg, dealDmgCrit, healNormal... played for the local
+    // player's own damage and heals, from lambdas subscribed in Start) fired at every bleed tick of the passive and
+    // drowned the other sounds (in-game test 2026-12-13). Bleed ticks are dealt and healed by St_Briar_P
+    // (BriarPassive.Tick), so they are recognised here on every machine and get no feedback sound.
+    [HarmonyLib.HarmonyPatch]
+    internal static class Patch_FeedbackManager_SkipBleedTicks
+    {
+        private static IEnumerable<System.Reflection.MethodBase> TargetMethods()
+        {
+            var types = new List<System.Type> { typeof(FeedbackManager) };
+            types.AddRange(typeof(FeedbackManager).GetNestedTypes(HarmonyLib.AccessTools.all));
+            foreach (System.Type t in types)
+                foreach (System.Reflection.MethodInfo m in HarmonyLib.AccessTools.GetDeclaredMethods(t))
+                {
+                    var ps = m.GetParameters();
+                    if (m.Name.Contains("<Start>") && ps.Length == 1 && (ps[0].ParameterType == typeof(EventInfoDamage) || ps[0].ParameterType == typeof(EventInfoHeal)))
+                        yield return m;
+                }
+        }
+
+        private static bool Prefix(object[] __args)
+        {
+            Actor actor = __args.Length == 0 ? null : __args[0] is EventInfoDamage d ? d.actor : __args[0] is EventInfoHeal h ? h.actor : null;
+            return !(actor is St_Briar_P);
+        }
+    }
+}

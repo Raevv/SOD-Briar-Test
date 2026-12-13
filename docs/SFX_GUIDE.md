@@ -33,6 +33,7 @@ Méthode validée sur les auto-attaques de Briar (2026-12-13, branche `feature/s
 - Les sons n'étaient pas là où on les attendait (`assets-source/sfx/sounds/`), et l'`animations/skin0.bin` n'était pas extrait : vérifier les chemins avant tout.
 - Les emplacements d'impact de la frénésie sont **copiés** de `fxHitMain` (`BriarVfx.AddFrenzyHitSlots`) : l'ordre compte. `WireAttack` passe après, donc la frénésie garde le son d'impact de Vesper tant qu'elle n'a pas les siens.
 - `rawClip` ignore `DewAudioClip.volume` : `PlayOn` reporte le volume du groupe dans `volumeMultiplier`.
+- **Sons de retour du jeu** (`FeedbackManager` : `dealDmg`, `dealDmgCrit`, `dealDmgDot`, `healNormal`…) : joués chez le joueur local pour **chaque** dégât et soin qu'il inflige. Un effet à ticks rapides (saignement du passif) en remplit le mix. Solution : infliger et soigner les ticks avec l'acteur de la compétence (`St_Briar_P`) et sauter ces sons par un patch (`Patch_FeedbackManager_SkipBleedTicks`, dans `BriarSfx.cs`).
 - Les scripts `.ps1` avec accents doivent être en UTF-8 **avec BOM** (Windows PowerShell 5.1).
 - Ne jamais versionner les `.wav`/`.wem`, `Assets/LoL/` ni les `.bundle` (assets Riot).
 
