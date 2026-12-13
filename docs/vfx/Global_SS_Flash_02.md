@@ -3,7 +3,7 @@
 > Fiche générée par `tools/LolVfx` depuis le JSON du mod Workshop Yone (`assets/star_vfx/stars_lol_vfx.json`), puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
-**Statut** : 🔧 en revue Unity
+**Statut** : 🎮 en test en jeu (validé dans Unity le 2026-12-13)
 
 ## Résumé
 
@@ -11,7 +11,7 @@ Arrivée du Flash : petit nuage, éclair central orangé (flipbook), étincelles
 
 - **Quand** : juste après la téléportation.
 - **Où** : au point d'arrivée, sur Briar.
-- **Branchement dans le mod** : `BriarVfx.Play` à la position d'arrivée, sur chaque machine (`LolFlashTrigger`).
+- **Branchement dans le mod** : au point d'arrivée (`St_Briar_Flash.OnFlashed` → `BriarLoadout.PlayFlashFx` : emplacement d'effet du prefab joué par le serveur avec `DewEffect.PlayNewNetworked`, vu par tous les joueurs).
 
 ## Émetteurs
 
@@ -39,6 +39,7 @@ Durée totale estimée : **1.35 s**.
 |---|---|---|
 | 2026-12-13 | « il n'y a pas les FX » du Flash | Version initiale (valeurs LoL converties, formes Legacy traduites à la main) |
 | 2026-12-13 | contrôle des captures | rayon `Beam` en rafale (invisible sinon), `GroundGlow` à plat (`ground: true`, nouvelle clé du générateur), `FlareCore` en additif (carré noir) |
+| 2026-12-13 | « Validé » (revue Unity) | branché : emplacements `FxFlashFrom` / `FxFlashTo` dans `St_Briar_Flash`, joués par le serveur (`BriarLoadout.PlayFlashFx`, `DewEffect.PlayNewNetworked`) |
 
 ## Données (lues par le générateur Unity)
 

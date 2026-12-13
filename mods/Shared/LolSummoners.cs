@@ -84,6 +84,10 @@ namespace SodLol
             // give a new direction on the next frame.
             try { hero.Control.ClearMovement(); } catch (Exception e) { Log("Flash: ClearMovement failed: " + e.Message); }
             Log($"Flash {Vector3.Distance(start, dest):0.0} m");
+            if (trigger is LolFlashTrigger ft)
+            {
+                try { ft.OnFlashed(hero, start, dest); } catch (Exception e) { Log("Flash FX failed: " + e.Message); }
+            }
         }
 
         public static void DoGhost(Hero hero)
@@ -134,6 +138,9 @@ namespace SodLol
     // Base classes: each mod declares its own sealed subclass (unique type name, e.g. St_Briar_Flash).
     public abstract class LolFlashTrigger : SkillTrigger
     {
+        // Server, after the warp: each mod plays its own effects here (e.g. Briar: networked LoL Flash FX).
+        public virtual void OnFlashed(Hero hero, Vector3 from, Vector3 to) { }
+
         public override AbilityInstance OnCastComplete(int configIndex, CastInfo info)
         {
             AbilityInstance ai = null;

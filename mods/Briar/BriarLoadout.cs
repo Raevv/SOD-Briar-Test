@@ -14,7 +14,10 @@ using UnityEngine;
 // Generic code lives in mods/Shared (namespace SodLol); here: the type names (unique to this mod), the
 // registration, the Flexible star "start with Blood Frenzy" and the test commands.
 
-public sealed class St_Briar_Flash : LolFlashTrigger { }
+public sealed class St_Briar_Flash : LolFlashTrigger
+{
+    public override void OnFlashed(Hero hero, Vector3 from, Vector3 to) => BriarLoadout.PlayFlashFx(this, hero, from, to);
+}
 public sealed class St_Briar_Ghost : LolGhostTrigger { }
 
 // Every Briar star: only offered to Hero_Briar (the game hides stars whose heroType is another hero).
@@ -127,11 +130,31 @@ namespace BriarMod
 
             FlashPrefab = (St_Briar_Flash)cloneAs(dodge, typeof(SkillTrigger), typeof(St_Briar_Flash), FlashAssetId);
             Prepare(FlashPrefab, LolStarSetup.LoadIcon(IconDir, "Flash.png"), flash: true);
+            // LoL Flash FX (docs/vfx/Global_SS_Flash*.md): effect slots inside the trigger prefab, played by the
+            // server with DewEffect.PlayNewNetworked (resolved by path on every client, like the attack impacts).
+            foreach ((string slot, string fx) in new[] { (FlashFromSlot, "Global_SS_Flash"), (FlashToSlot, "Global_SS_Flash_02") })
+            {
+                var go = new GameObject(slot);
+                go.transform.SetParent(FlashPrefab.transform, false);
+                if (BriarVfx.AddNetworkedEffect(go, fx, attachToEntity: false) == null) BriarLog.Warn($"Flash FX {fx} missing (briar_vfx.bundle)");
+            }
             register("local.sodmodding.briar.flash.trigger.v1", FlashName, typeof(St_Briar_Flash), FlashPrefab.gameObject, FlashAssetId);
 
             GhostPrefab = (St_Briar_Ghost)cloneAs(dodge, typeof(SkillTrigger), typeof(St_Briar_Ghost), GhostAssetId);
             Prepare(GhostPrefab, LolStarSetup.LoadIcon(IconDir, "Ghost.png"), flash: false);
             register("local.sodmodding.briar.ghost.trigger.v1", GhostName, typeof(St_Briar_Ghost), GhostPrefab.gameObject, GhostAssetId);
+        }
+
+        private const string FlashFromSlot = "FxFlashFrom", FlashToSlot = "FxFlashTo";
+
+        // Server: departure FX where Briar was (does not follow her), arrival FX where she lands.
+        public static void PlayFlashFx(St_Briar_Flash trigger, Hero hero, Vector3 from, Vector3 to)
+        {
+            Transform fromSlot = trigger.transform.Find(FlashFromSlot), toSlot = trigger.transform.Find(FlashToSlot);
+            Quaternion rot = hero.transform.rotation;
+            if (fromSlot != null) DewEffect.PlayNewNetworked(trigger.netIdentity, fromSlot.gameObject, from, rot);
+            if (toSlot != null) DewEffect.PlayNewNetworked(trigger.netIdentity, toSlot.gameObject, to, rot);
+            BriarLog.Info($"FX Flash {(fromSlot != null && toSlot != null ? "played" : "slots missing")} from {from} to {to}");
         }
 
         private static void Prepare(SkillTrigger st, Sprite icon, bool flash)

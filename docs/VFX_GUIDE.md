@@ -93,13 +93,14 @@ Origine des données LoL : fournies par l'utilisateur (fichiers du client LoL : 
 ```powershell
 dotnet run --project tools/LolVfx -- assets-source/briar/data/characters/briar/skins/skin0.py Q_Tar Q_Tell
 ```
+- **Effets globaux** (sorts d'invocateur, objets, runes : absents de `skin0.py`) : même outil sur le JSON des mods Workshop de richie (`<mod>/assets/star_vfx/stars_lol_vfx.json`, même donnée LoL déjà lue) : `dotnet run --project tools/LolVfx -- <json> Global_SS_Flash --textures assets-source/lol_global/particles` (copie les PNG sous leur vrai nom, usage local). Exemple : `docs/vfx/Global_SS_Flash*.md`.
 - Accepte le nom complet (`Briar_Base_Q_Tar`) ou court (`Q_Tar`). Écrit `docs/vfx/Briar_Base_Q_Tar.md` ; n'écrase jamais une fiche existante sans `--force`. `--out <dossier>` pour écrire ailleurs (ex. pour comparer).
 - La fiche contient : tableau des émetteurs, bloc `vfx` converti en unités Unity, et des lignes `# TODO …` pour ce que le générateur ne sait pas encore faire (primitives `Trail`/`Ray`/`AttachedMesh`, décalques au sol `isGroundLayer`, `texDiv < 1`).
 
 ### Étape 3 : compléter la fiche à la main (en suivant `docs/vfx/_TEMPLATE.md`)
 - En-tête : `attach` (`caster` / `target`), `anims` (animation(s) du mod liées), `scale` (1 au départ ; les effets validés sont à 1.25).
 - Résumé (ce qu'on doit voir, quand, où), notes de conversion, et une ligne « Version initiale » dans l'historique.
-- Traiter chaque `# TODO` : soit adapter (ex. décalque au sol → `facing: local` + `rotation: 90 0 0`), soit étendre le générateur (§6.4), soit l'accepter comme approximation et l'écrire dans les notes.
+- Traiter chaque `# TODO` : soit adapter (ex. décalque au sol → `facing: local` + `ground: true` ; `rotation` ne fait que tourner un quad dans son plan), soit étendre le générateur (§6.4), soit l'accepter comme approximation et l'écrire dans les notes.
 - Mettre à jour le tableau de `docs/vfx/README.md`.
 
 ### Étape 4 : générer (prefabs, scène, captures, bundle)
@@ -184,6 +185,8 @@ Conversions générales : **distances ×0,01** (cm → m) · **X inversé** (pos
 | `disableBackfaceCull: true` | `doubleSided: true` | `_Cull` 0 |
 | `alphaErosionDefinition` (`erosionMapName`, courbe) | `erosion: <tex> curve …` | ⚠️ info : **non reproduit** ; on approche la dissolution par la courbe d'alpha (`colorCurve`) |
 | `textureMult` | `textureMult: <tex>` | les deux PNG sont **multipliés en une texture** au build |
+| `isGroundLayer`, `ArbitraryQuad` couché (LoL) | `ground: true` (avec `facing: local`) | émetteur tourné de 90° en X : le quad est posé à plat au sol |
+| `VfxShapeLegacy` (`emitOffset`, `emitRotationAngles`) | `offset` / `spawn: sphere r [radial]` | **à la main** : décalage constant → `offset` ; décalage tourné au hasard sur 2 axes → sphère `radial` ; boîte aléatoire → petite sphère + `offset` |
 
 **Champs LoL ignorés** (présents dans les effets de Briar, à considérer si un effet en dépend) : `isGroundLayer` (décalque au sol, signalé `# TODO`), `rotation0`, `uvRotation`, `particleColorTexture` (dégradé de couleur en texture), `colorLookUpTypeY`, `TextureFlipU`, `uvScrollClamp`, `softParticleParams`, `depthBiasFactors`, `distortionDefinition`, `childParticleSetDefinition` (sous-émetteurs), `birthOrbitalVelocity`, `birthAcceleration`, `emitterUvScrollRate`, `birthFrameRate`, `paletteDefinition`, `directionVelocityScale` ; sans effet visuel notable : `bindWeight`, `importance`, `miscRenderFlags`, `alphaRef`, `emitterLinger`, `useNavmeshMask`.
 
@@ -230,7 +233,7 @@ Formats : nombres avec un point ; vecteurs séparés par des espaces ; courbes `
 3. Si la valeur vient de LoL : la produire dans `tools/LolVfx/Program.cs` (`Sheet.Write`) avec la même conversion d'unités, et documenter la ligne au §4.
 4. Une clé **absente** d'une fiche ne doit rien changer : les effets validés restent identiques → vérifier avec la signature (§6.3).
 5. Si le comportement a besoin d'un script à l'exécution (comme le défilement d'UV) : script Unity dans `Assets/BriarVfxRuntime/` pour la prévisualisation **et** équivalent dans le mod (un bundle ne peut pas référencer un script du projet, §8.1), avec les réglages exportés dans un `.txt` du bundle (modèle : `briar_vfx_uv.txt`).
-Exemples à prévoir : traînées LoL (`VfxPrimitiveArbitraryTrail`) → module **Trails** de Unity ou `TrailRenderer` ; `Ray` → Line Renderer ou quad étiré entre deux points ; décalque au sol → `facing: local` + rotation ; flipbook animé → `textureSheetAnimation.frameOverTime`.
+Exemples à prévoir : traînées LoL (`VfxPrimitiveArbitraryTrail`) → module **Trails** de Unity ou `TrailRenderer` ; `Ray` → Line Renderer ou quad étiré entre deux points ; décalque au sol → `ground: true` (fait) ; flipbook animé → `textureSheetAnimation.frameOverTime`.
 
 ---
 
@@ -335,6 +338,9 @@ Traductions fréquentes : taille → `scale` (tout l'effet) ou `size` (un émett
 | Unity recompile/réimporte longtemps au 1er lancement | import des paquets et textures | normal (1 à 3 min) ; relancer si le log s'arrête sur une erreur de compilation (`error CS` dans `Logs/build-vfx.log`) |
 | PowerShell refuse les scripts | politique d'exécution Windows | `tools\*.cmd` |
 | Le bundle refuse de se charger après rechargement du mod | même bundle déjà chargé par l'ancienne copie du mod | `BriarVfx.Load` libère d'abord l'ancienne copie |
+| Émetteur LoL « 1 particule/s » jamais visible | Unity émet la 1re particule au bout de 1/rate s, souvent après la fin de l'effet | `burst: 1` (Flash `Beam`) |
+| Carré noir opaque | texture sur fond noir sans `blendMode` LoL (0 → `alpha`) | `blend: additive` (Flash `FlareCore`) |
+| Particules toutes au même point | `spawn: VfxShapeLegacy` (forme Legacy) non gérée par le générateur | traduire à la main (§4) |
 
 ---
 
