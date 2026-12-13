@@ -3,7 +3,7 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
-**Statut** : 🔧 en revue Unity
+**Statut** : ✅ validé dans Unity et en jeu (2026-12-13)
 
 ## Résumé
 

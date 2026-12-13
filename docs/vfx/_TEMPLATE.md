@@ -51,9 +51,11 @@ Durée totale estimée : **? s**.
 ```vfx
 # --- en-tête
 effect: Briar_Base_<Effet>     # nom du prefab (= nom de la fiche)
-attach: caster                 # caster = sur Briar ; target = sur la cible (centre, 0,9 m), tourné vers Briar
+attach: caster                 # caster = sur Briar ; target = sur la cible (centre, 0,9 m), tourné vers Briar ;
+                               # targetGround = au sol sous la cible ; bone <Os> = sur un os du modèle (ex. bone R_Hand)
 anims: <Animation>             # animation(s) du mod liées (ex. Attack1_AB, Spell1_MidExit) ; vide = station à part
 scale: 1                       # facteur global de taille (effets validés : 1.25)
+speed: 1                       # facultatif : effet joué N fois plus vite (vies, retards, durées / N ; défilement, vitesses × N)
 
 # --- un bloc par émetteur (lignes indentées)
 emitter: <Nom>
@@ -65,7 +67,7 @@ emitter: <Nom>
   delay: 0                     # retard avant la 1re particule (s) (LoL timeBeforeFirstEmission)
   burst: 1                     # N particules d'un coup à t=0 (ou rate: N par seconde)
   countRandom: 0.5..1.5        # multiplicateur aléatoire du nombre
-  lifetime: 0.3                # vie d'une particule (s)
+  lifetime: 0.3                # vie d'une particule (s)  ; -1 (LoL) = durée de l’émetteur (emitterDuration), ou effet permanent sans emitterDuration
   lifetimeRandom: 1..1.2       # multiplicateur aléatoire de la vie
   linger: 0.1                  # info LoL (non utilisé)
   size: 1 1 1                  # m (quad : côté ; maillage : multiplicateur)
