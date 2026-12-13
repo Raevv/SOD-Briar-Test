@@ -207,14 +207,24 @@ namespace BriarMod
         private static readonly Dictionary<EntityAnimation, string> LastClip = new Dictionary<EntityAnimation, string>();
         public static void RecordClip(EntityAnimation anim, string clip) { if (anim != null) LastClip[anim] = clip; }
 
-        public static void PlayTrail(Entity caster, bool crit)
+        // Trail for the animation just played; with no target, also the impact 1.2 m in front at chest height
+        // (with a target, the server plays the impact on it through fxHitMain/fxHitSub).
+        public static void PlayAttack(Entity caster, Entity target, Quaternion attackRotation, bool crit)
         {
             if (caster == null || Prefabs.Count == 0) return;
             string clip = caster.Animation != null && LastClip.TryGetValue(caster.Animation, out string c) ? c : null;
             int index = crit ? 2 : clip == "Attack2_AB" ? 1 : 0;
             Transform t = caster.transform;
             Spawn(AttackFx[index].trail, t.position, t.rotation, t);
-            if (_trailLogs++ < 6) BriarLog.Info($"VFX trail {AttackFx[index].trail} (last clip {clip ?? "?"}, crit={crit})");
+            if (target == null)
+            {
+                Vector3 fwd = attackRotation * Vector3.forward;
+                fwd.y = 0;
+                if (fwd.sqrMagnitude < 0.01f) fwd = t.forward;
+                fwd.Normalize();
+                Spawn(AttackFx[index].impact, t.position + fwd * 1.2f + Vector3.up * 0.9f, Quaternion.LookRotation(-fwd), null);
+            }
+            if (_trailLogs++ < 6) BriarLog.Info($"VFX attack {AttackFx[index].anim}: trail {AttackFx[index].trail}, impact {(target == null ? "in front (no target)" : "on target")} (last clip {clip ?? "?"}, crit={crit})");
         }
         private static int _trailLogs;
 
