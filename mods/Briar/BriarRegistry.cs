@@ -174,6 +174,8 @@ namespace BriarMod
             // VFX (docs/vfx): Briar's LoL trails and impacts instead of Vesper's (sounds, attachment, shake kept).
             BriarVfx.ReplaceAttackVisuals(hit, "Briar_Base_Basic_Attack_Hit_01");
             BriarVfx.ReplaceAttackVisuals(crit, "Briar_Base_Crit_Attack_Hit_01");
+            BriarVfx.AddFrenzyHitSlots(hit);  // W Blood Frenzy impacts (Ai_Briar_Attack.OnHit picks the slot)
+            BriarVfx.AddFrenzyHitSlots(crit);
 
             At_Briar_Attack trigger = CloneAs<At_Briar_Attack>(DewResources.GetByShortTypeName<AttackTrigger>(SourceAttackTrigger), typeof(AttackTrigger), AttackTriggerAssetId);
             // Point each config at our instances: config 0 = normal, config 1 = crit (AttackTrigger.UpdateConfigIndexForCrit).
@@ -232,6 +234,9 @@ namespace BriarMod
             BriarLog.Info($"St_Briar_W from {SourceW}: castMethod={c0.castMethod.type}, range={c0.castMethod._range}, cooldown={c0.cooldownTime}s, " +
                           $"spawns {c0.spawnedInstanceRef.typeName}, startAnim={c0.startAnim?.name}, endAnim={c0.endAnim?.name}");
             c0.spawnedInstanceRef = default;
+            // Swift Slash's own cast visuals (temporary W FX until 2026-12-13): off, sound kept; Briar's cast FX is
+            // played by BriarWVfx.OnCast (networked).
+            if (c0.effectOnCast != null) BriarLog.Info($"W: Swift Slash cast visuals off ({c0.effectOnCast.name}: {BriarVfx.StripVisuals(c0.effectOnCast)})");
             mana?.SetValue(c0, 0f);
             Sprite icon = BriarModel.GetIcon("briarw");
             if (icon != null) c0.triggerIcon = icon;

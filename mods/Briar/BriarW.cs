@@ -164,6 +164,7 @@ namespace BriarMod
                 if (info.point != default) { Vector3 d = info.point - hero.position; d.y = 0f; if (d.sqrMagnitude > 0.01f) dir = d.normalized; }
                 Vector3 dest = hero.position + dir * S.dashDistance;
                 BriarLog.Info($"W Blood Frenzy cast (lvl {w.level}): dash {S.dashDistance}m");
+                BriarWVfx.OnCast(hero);
                 if (S.dashDistance > 0.05f)
                 {
                     hero.Control.StartDisplacement(new DispByDestination
@@ -282,6 +283,7 @@ namespace BriarMod
         public static void Clear()
         {
             foreach (Hero h in new List<Hero>(Active.Keys)) { try { End(h, "unload"); } catch { } }
+            BriarWVfx.Clear();
             Active.Clear();
         }
 
@@ -301,6 +303,7 @@ namespace BriarMod
             if (w == null) return;
             float mult = St_Briar_W.wAttackDamage.GetValue(w.level, hero);
             float attackDmg = hero.Status.attackDamage * mult;
+            BriarWVfx.OnZone(hero, target);
 
             if (S.cleaveRadius > 0f)
             {
@@ -313,6 +316,7 @@ namespace BriarMod
                     {
                         if (e == null || e == target || e.IsNullInactiveDeadOrKnockedOut() || hero.GetRelation(e) != EntityRelation.Enemy) continue;
                         w.PhysicalDamage(attackDmg, 0.5f).Dispatch(e); // from the memory: its essences see it
+                        BriarWVfx.OnCleaved(hero, e);
                         n++;
                     }
                 }
@@ -332,6 +336,7 @@ namespace BriarMod
                 if (!target.IsNullInactiveDeadOrKnockedOut()) w.PhysicalDamage(bonus, 1f).Dispatch(target);
                 float heal = (attackDmg + bonus) * St_Briar_W.wSnackHeal.GetValue(w.level, hero);
                 if (heal > 0f) w.Heal(heal).Dispatch(hero);
+                BriarWVfx.OnSnack(hero, target);
                 BriarLog.Info($"W Snack Attack on {target.GetType().Name}: attack ~{attackDmg:0} + bonus {bonus:0} (missing HP part {missPart:0}), heal {heal:0}");
                 if (S.snackEndsFrenzy) End(hero, "snack attack");
                 else w.currentConfigIndex = Frenzy;
@@ -381,6 +386,7 @@ namespace BriarMod
                 SkinnedMeshRenderer smr = anim.animator.GetComponentInChildren<SkinnedMeshRenderer>(true);
                 if (mesh != null && smr != null && smr.sharedMesh != mesh) smr.sharedMesh = mesh;
                 RunState[anim] = frenzied;
+                BriarWVfx.OnFrenzyLook(hero, anim, frenzied);
                 if (frenzied || was) BriarLog.Info($"W look: {(frenzied ? "frenzy" : "normal")} (run {clip?.name}, mesh {mesh?.name ?? "missing"})");
             }
         }
