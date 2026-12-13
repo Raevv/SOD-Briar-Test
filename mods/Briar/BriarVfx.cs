@@ -322,7 +322,10 @@ namespace BriarMod
             int fi = FrenzyIndex(clip); // W Blood Frenzy: the frenzied animations have their own trail and impact
             if (fi >= 0) { fx = FrenzyFx[fi]; BriarWVfx.PlayDaggers(caster); }
             Transform t = caster.transform;
-            Spawn(fx.trail, t.position, t.rotation, t);
+            GameObject trailGo = Spawn(fx.trail, t.position, t.rotation, t);
+            // frenzied attacks are sped up (W attack speed): the trail follows, delays included (in-game test 2026-12-13:
+            // trails started late and ended after the animation)
+            float speed = fi >= 0 ? SetSpeed(trailGo, caster) : 1f;
             if (target == null)
             {
                 Vector3 fwd = attackRotation * Vector3.forward;
@@ -331,9 +334,18 @@ namespace BriarMod
                 fwd.Normalize();
                 Spawn(fx.impact, t.position + fwd * 1.2f + Vector3.up * 0.9f, Quaternion.LookRotation(-fwd), null);
             }
-            if (fi >= 0 ? _frenzyLogs++ < 8 : _trailLogs++ < 6) BriarLog.Info($"VFX attack {fx.anim}: trail {fx.trail}, impact {(target == null ? "in front (no target)" : "on target")} (last clip {clip ?? "?"}, crit={crit})");
+            if (fi >= 0 ? _frenzyLogs++ < 8 : _trailLogs++ < 6) BriarLog.Info($"VFX attack {fx.anim}: trail {fx.trail}, impact {(target == null ? "in front (no target)" : "on target")} (last clip {clip ?? "?"}, crit={crit}, speed x{speed:0.00})");
         }
         private static int _trailLogs, _frenzyLogs;
+
+        // Plays a whole effect at the caster's attack speed (Status is synced: same speed on every machine).
+        public static float SetSpeed(GameObject go, Entity caster)
+        {
+            float k = caster != null && caster.Status != null ? Mathf.Clamp(caster.Status.attackSpeedMultiplier, 1f, 4f) : 1f;
+            if (go != null)
+                foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true)) { var main = ps.main; main.simulationSpeed = k; }
+            return k;
+        }
 
         // Plays the 3 attack FX one after the other.
         public static IEnumerator PlayAll(Hero hero)
