@@ -1,0 +1,38 @@
+# Sons de Briar mis dans le bundle mods/Briar/assets/briar_sfx.bundle (tools/build-sfx.ps1, BriarSfxBuild.cs).
+# Une ligne par clip : <nom du clip dans le bundle>|<chemin du .wav dans assets-source/sfx/sounds/>
+# Nom = <groupe>_varN : le mod regroupe les variantes par <groupe> et en tire une au hasard (comme le conteneur
+# aléatoire de Wwise). Les groupes et leur branchement : mods/Briar/BriarSfx.cs. Origine : docs/sfx/briar_sound_map.md.
+
+# Auto-attaques normales et critique : Play_sfx_Briar_BriarBasicAttack(2)/CritAttack_OnCast (début du coup)
+attack_cast_whoosh_var1|1625124708/304843090/275742538.wav
+attack_cast_whoosh_var2|1625124708/304843090/320610712.wav
+attack_cast_whoosh_var3|1625124708/304843090/337039456.wav
+attack_cast_whoosh_var4|1625124708/304843090/414523161.wav
+# ..._OnHit (impact) : 5 couches jouées ensemble, une variante au hasard par couche
+attack_hit_layerA_var1|1567502092/119931192/191597392.wav
+attack_hit_layerA_var2|1567502092/119931192/32396486.wav
+attack_hit_layerA_var3|1567502092/119931192/64164795.wav
+attack_hit_layerA_var4|1567502092/119931192/70560781.wav
+attack_hit_layerB_var1|1567502092/295726846/111942398.wav
+attack_hit_layerB_var2|1567502092/295726846/284225614.wav
+attack_hit_layerB_var3|1567502092/295726846/390452907.wav
+attack_hit_layerB_var4|1567502092/295726846/43677989.wav
+attack_hit_layerC_var1|1567502092/659279845/346967776.wav
+attack_hit_layerC_var2|1567502092/659279845/977937509.wav
+attack_hit_layerD_var1|1567502092/670260552/130160735.wav
+attack_hit_layerD_var2|1567502092/670260552/310498734.wav
+attack_hit_layerD_var3|1567502092/670260552/408675584.wav
+attack_hit_layerD_var4|1567502092/670260552/76517695.wav
+attack_hit_layerE_var1|1567502092/751104609/181046112.wav
+attack_hit_layerE_var2|1567502092/751104609/231841782.wav
+attack_hit_layerE_var3|1567502092/751104609/309960044.wav
+attack_hit_layerE_var4|1567502092/751104609/34203792.wav
+# W Blood Frenzy (validé à l'écoute 2026-12-13) : w_cast + w_frenzy_chains quand la frénésie démarre, w_cast_jump au lancement (seul s'il n'y a pas de cible)
+# Play_sfx_Briar_BriarW_OnCast
+w_cast_var1|1578586691/931275663/1068437254.wav
+# Play_sfx_Briar_BriarWFrenzyBuff_OnBuffCast : chaînes qui se brisent
+w_frenzy_chains_var1|2678697167/174014476/695965516.wav
+# Play_sfx_Briar_BriarW_cast_foley_jump : petit bond
+w_cast_jump_var1|2077188739/502616432/278118987.wav
+# Play_sfx_Briar_BriarWFrenzyStateBuff_OnBuffDeactivate : fin de la frénésie
+w_frenzy_end_var1|902903921/253498600/91671801.wav

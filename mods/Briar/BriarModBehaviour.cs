@@ -36,6 +36,7 @@ namespace BriarMod
             BriarW.Apply(bloodFrenzy);
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
             BriarVfx.Load(mod.path);   // assets/briar_vfx.bundle, built by tools/build-vfx.ps1
+            BriarSfx.Load(mod.path);   // assets/briar_sfx.bundle, built by tools/build-sfx.ps1
             BriarRegistry.ModPath = mod.path;
             BriarLoadout.ModPath = mod.path; // assets/lol_icons (local copy of LoL icons, never versioned)
             BriarLoadout.SavePath = System.IO.Path.Combine(Application.persistentDataPath, "QuickSave", "Mods", mod.metadata.id, "briar_stars.json");
@@ -84,6 +85,7 @@ namespace BriarMod
             if (BriarRegistry.CoroutineHost == this) BriarRegistry.CoroutineHost = null;
             BriarRegistry.Unregister();
             BriarVfx.Unload();
+            BriarSfx.Unload();
             harmony.UnpatchAll(harmony.Id); // only our patches (see HelloMod)
             BriarLog.Info("Unloaded.");
         }
@@ -121,6 +123,36 @@ namespace BriarMod
             Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
             if (hero == null) { BriarLog.Warn("briar_fx_play: no hero (start a run first)"); return; }
             BriarVfx.PlayOnHero(hero, effect);
+        }
+
+        [ConsoleCommand("Briar: plays a full auto-attack sound (whoosh + 5 impact layers) 3 times on your hero (test)", "briar_sfx_test")]
+        private void SfxTestCommand()
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null) { BriarLog.Warn("briar_sfx_test: no hero (start a run first)"); return; }
+            StartCoroutine(BriarSfx.TestAttack(hero));
+        }
+
+        [ConsoleCommand("Briar: plays every sound of the SFX bundle one by one on your hero, name in the log (test)", "briar_sfx_each")]
+        private void SfxEachCommand()
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null) { BriarLog.Warn("briar_sfx_each: no hero (start a run first)"); return; }
+            StartCoroutine(BriarSfx.PlayEach(hero));
+        }
+
+        [ConsoleCommand("Briar: plays one sound (group = random variant, or exact clip), e.g. briar_sfx_play attack_hit_layerA", "briar_sfx_play")]
+        private void SfxPlayCommand(string name)
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null) { BriarLog.Warn("briar_sfx_play: no hero (start a run first)"); return; }
+            BriarSfx.PlayOn(hero, name);
+        }
+
+        [ConsoleCommand("Briar: sets a sound group's volume until reload (0-1, game default 0.45), e.g. briar_sfx_volume attack_hit 0.4", "briar_sfx_volume")]
+        private void SfxVolumeCommand(string group, float volume)
+        {
+            BriarSfx.SetVolume(group, volume);
         }
 
         [ConsoleCommand("Briar: switches the FX shader between the bundle's (URP) and the game's (Dew/Dew Particles Unlit)", "briar_fx_shader")]

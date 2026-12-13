@@ -112,6 +112,7 @@ namespace BriarMod
         {
             try { BriarVfx.Play(effect, pos, rot, parent != null ? parent.transform : null); }
             catch (System.Exception e) { BriarLog.Error("FX " + effect + " failed", e); }
+            BriarSfx.OnFx(effect, parent); // sounds that go with this effect (host and every client)
         }
 
         // ---------------------------------------------------------------- frenzy look (every machine, local)

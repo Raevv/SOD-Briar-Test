@@ -4,7 +4,7 @@ But : ajouter **Briar** (League of Legends) comme Traveler jouable dans *Shape o
 Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D (Maya, Substance). Expliquer brièvement, avancer par petites étapes testables, répondre en français.
 L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi tester puis lire `Player.log` (lignes `[Briar]`).
 
-## Reprise : état du projet (mis à jour le 2026-12-13, loadout Flash/Ghost + étoiles, VFX du W)
+## Reprise : état du projet (mis à jour le 2026-12-13, loadout Flash/Ghost + étoiles, VFX du W, sons)
 **Fait et testé en jeu** (détail : `docs/HERO_MOD_GUIDE.md` §6) :
 - Briar sélectionnable dans le lobby, partie solo OK (héros cloné de Vesper, enregistré à l'exécution).
 - Attaque de base propre (normale + critique) ; **Q Head Rush** (bond, dégâts, étourdissement, -20 % armure, soin ; cloné du souvenir Chomp).
@@ -24,6 +24,7 @@ L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi
   - Pièges : le jeu efface nos étoiles du profil au démarrage (avant le mod) → `LolStarSave` (`QuickSave/Mods/<id>/briar_stars.json`) les restaure et reprend la poussière remboursée ; l'écran lit `newStars[nom]` sans vérifier → `BriarLoadout.EnsureProfile` ; icônes teintées par l'onglet → patch `UI_StarIcon.Setup`.
   - Commandes : `briar_stars` (niveaux, Mouvement, effets actifs), `briar_stars_unlock`, `briar_stars_reset`.
   - Reste : équilibrage, FX des étoiles et de Ghost, Flash pour un client en co-op (téléportation calculée côté serveur seulement), textes FR.
+- **Sons** (2026-12-13, testé en jeu, branche `feature/sfx-auto-attacks`) : `mods/Briar/BriarSfx.cs` + `briar_sfx.bundle` (`tools\build-sfx.cmd`, liste `docs/sfx/briar_sfx_clips.txt`). Auto-attaques normales/critique (souffle + impact 5 couches, sons de Vesper coupés), W (bond ; lancement + chaînes au début de la frénésie ; son de fin). Ticks du saignement infligés/soignés par `St_Briar_P` → sons de retour du jeu (`FeedbackManager`) sautés. Commandes : `briar_sfx_test`, `briar_sfx_each`, `briar_sfx_play <groupe>`, `briar_sfx_volume <groupe> <v>`. Reste : sons de la frénésie (coups, Snack), Q, passif, R ; co-op à vérifier.
 - Perf : ne jamais appeler `NetworkedManagerBase<T>.instance` à chaque image hors partie (recherche dans toute la scène) : utiliser `softInstance`. Mesure : `briar_perf`.
 
 **Prochaines étapes, à demander à l'utilisateur avant de coder** (guide §9) :
@@ -39,6 +40,9 @@ L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi
 - La **fiche** (`docs/vfx/<Effet>.md`, bloc ```` ```vfx ````) est la source de vérité : on ne retouche jamais les prefabs ni la scène à la main.
 - **Rien ne va dans le mod avant que l'utilisateur dise « validé »** après sa revue dans Unity (scène `Assets/Briar/VFX/VFX_Preview.unity`, guide §7.2).
 - Après toute modification du générateur Unity : contrôle de non-régression par signature (guide §6.3).
+
+## SFX (sons)
+- **Toute demande de sons** (« ajoute les sons du Q »…) suit **`docs/SFX_GUIDE.md`** (section « AJOUTER LES SONS D'UN SORT ») ; table des events : `docs/sfx/briar_sound_map.md`, code : `mods/Briar/BriarSfx.cs`, bundle : `tools\build-sfx.cmd`.
 
 ## Chemins
 | Quoi | Chemin |

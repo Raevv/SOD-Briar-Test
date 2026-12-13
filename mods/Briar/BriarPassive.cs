@@ -167,10 +167,12 @@ namespace BriarMod
                     b.nextTick += interval;
                     float dmg = TickDamage(b.source, p, b.stacks);
                     _inTick = true;
-                    try { b.source.PhysicalDamage(dmg, S.tickProcCoefficient).Dispatch(victim); }
+                    // Dealt and healed by the passive skill (actor chain still leads to the hero), so the clients can
+                    // tell a bleed tick apart and skip the game's per-tick feedback sounds (BriarSfx, FeedbackManager patch).
+                    try { p.PhysicalDamage(dmg, S.tickProcCoefficient).Dispatch(victim); }
                     finally { _inTick = false; }
                     float heal = dmg * St_Briar_P.bleedHeal.GetValue(p.level, b.source);
-                    if (heal > 0f && !b.source.isDead) b.source.Heal(heal).Dispatch(b.source);
+                    if (heal > 0f && !b.source.isDead) p.Heal(heal).Dispatch(b.source);
                 }
                 if (now >= b.expires) (done ??= new List<Entity>()).Add(victim);
             }
