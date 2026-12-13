@@ -315,6 +315,14 @@ public static class BriarVfxBuild
             vol.x = Rand(-vel[0], velR.TryGetValue("x", out var vx) ? vx : ((float, float)?)null);
             vol.y = Rand(vel[1], velR.TryGetValue("y", out var vy) ? vy : ((float, float)?)null);
             vol.z = Rand(vel[2], velR.TryGetValue("z", out var vz) ? vz : ((float, float)?)null);
+            // Unity needs the 3 axes in the same mode ("Particle Velocity curves must all be in the same mode", logged
+            // every frame, the module ignored): with a random axis, the constant ones become a two-constant range (min = max).
+            if (vol.x.mode != vol.y.mode || vol.y.mode != vol.z.mode)
+            {
+                ParticleSystem.MinMaxCurve Two(ParticleSystem.MinMaxCurve c) =>
+                    c.mode == ParticleSystemCurveMode.Constant ? new ParticleSystem.MinMaxCurve(c.constant, c.constant) : c;
+                vol.x = Two(vol.x); vol.y = Two(vol.y); vol.z = Two(vol.z);
+            }
         }
         if (e.Has("offset"))
         {
