@@ -5,10 +5,10 @@ namespace BriarMod
 {
     // Lightweight profiler for the mod's per-frame costs (debug of a FPS drop in the lobby).
     // Each hot spot calls Begin()/End(slot); every 5 s one "[Briar] Perf" line: FPS, then calls and ms per frame.
-    // Toggle with the console command briar_perf (on by default while we look for the drop).
+    // Toggle with the console command briar_perf (off by default).
     internal static class BriarPerf
     {
-        public static bool Enabled = true;
+        public static bool Enabled = false;
         public const int Update = 0, LocData = 1, UiValue = 2, TryUiValue = 3, SkillIncluded = 4, SkinIncluded = 5, HeroIncluded = 6,
                          ResolveClip = 7, LoadRaw = 8, Count = 9;
         private static readonly string[] Names = { "Update", "Loc.data", "GetUIValue", "TryGetUIValue", "IsSkillIncluded", "IsSkinIncluded", "IsHeroIncluded", "ResolveClip", "LoadRaw" };
