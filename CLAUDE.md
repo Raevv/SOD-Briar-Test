@@ -4,7 +4,7 @@ But : ajouter **Briar** (League of Legends) comme Traveler jouable dans *Shape o
 Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D (Maya, Substance). Expliquer brièvement, avancer par petites étapes testables, répondre en français.
 L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi tester puis lire `Player.log` (lignes `[Briar]`).
 
-## Reprise : état du projet (mis à jour le 2026-12-13)
+## Reprise : état du projet (mis à jour le 2026-12-13, loadout Flash/Ghost + étoiles)
 **Fait et testé en jeu** (détail : `docs/HERO_MOD_GUIDE.md` §6) :
 - Briar sélectionnable dans le lobby, partie solo OK (héros cloné de Vesper, enregistré à l'exécution).
 - Attaque de base propre (normale + critique) ; **Q Head Rush** (bond, dégâts, étourdissement, -20 % armure, soin ; cloné du souvenir Chomp).
@@ -17,6 +17,12 @@ L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi
 - **W Blood Frenzy / Snack Attack** (2026-12-13, testé en jeu) : **souvenir commun** (rareté Rare, dans le pool de tous les Travelers, emplacement W ou E ; choix de l'utilisateur, Briar garde la Charge de Vesper en Mouvement), `St_Briar_W` = clone de `St_C_SwiftSlash` à 3 configs ; attaques de tous les héros accrochées dans `Actor.DoBasicAttackHit` ; état = `currentConfigIndex` (SyncVar du jeu : 0 prêt, 1 frénésie, 2 Snack en attente). Code : `mods/Briar/BriarW.cs` (serveur : bond, frénésie via `Control.Attack`, zone, Snack ; client : course, maillage, blocage des saisies `ControlManager`). Valeurs : `BriarWSettings` (menu Mods → Briar, `bloodFrenzy.json`). Commandes : `briar_w_give [W|E]`, `briar_targets`, `briar_w`, `briar_w_reset`.
 - Animations du W : attaques Frenzy fusionnées dans `BriarBuild.JoinedClips` (ordre vérifié par continuité des poses, la lettre A/B ne donne pas l'ordre : `Attack2/3_Frenzy` et `Crit_Frenzy` = b puis A) ; choix selon l'état du W dans `BriarAnimations` ; course `Run_Frenzya` et maillage frénésie (`Briar_Mesh_Frenzy` : `HeadFrenzy` + `FrenzyDaggers`, `HeadBase` cachée) basculés localement par `BriarW.ClientTick`.
 - Reste pour le W : co-op (le déplacement d'un client est calculé chez lui, la poursuite forcée ne marche que pour l'hôte), équilibrage, VFX.
+- **Loadout** (2026-12-13, testé en jeu, branche `feature/briar-loadout`) : Mouvement = **Flash ou Ghost** (`HeroSkill.loadoutMovement`, sélecteur natif du lobby ; clones du dodge de Vesper `St_M_Charge`) ; FX LoL du Flash (`docs/vfx/Global_SS_Flash*.md`, joués par le serveur via les emplacements `FxFlashFrom/To`). **16 étoiles** réservées à Briar (`Se_Star_Briar_<D|L|I|F>_*`, `heroType = Hero_Briar`) : objets/runes LoL comme Yone + Flexible « départ avec Blood Frenzy ».
+  - Code générique (sans dépendre des mods Workshop) : `mods/Shared/` (`SodLol`, compilé dans le mod, voir son README) : `LolSummoners.cs` (Flash/Ghost), `LolStarCatalog.cs` (valeurs, prix, textes), `LolStarLogics.cs` (effets serveur), `LolStarRuntime.cs`, `LolStarSetup.cs` (prefabs, icônes PNG, sauvegarde). Propre à Briar : `mods/Briar/BriarLoadout.cs`.
+  - **Ajouter une étoile** : une entrée dans `LolStarCatalog.All` + sa classe `LolStarLogic` (`LolStarLogics.cs`) ; dans `BriarLoadout.cs`, une classe `Se_Star_Briar_<onglet>_<Clé> : BriarStarEffect` et une ligne dans `Stars` (assetId = `FirstStarAssetId` + index : **ajouter à la fin**, ne jamais renuméroter). Icône : PNG dans `mods/Briar/assets/lol_icons/` (copié des mods Workshop, non versionné).
+  - Pièges : le jeu efface nos étoiles du profil au démarrage (avant le mod) → `LolStarSave` (`QuickSave/Mods/<id>/briar_stars.json`) les restaure et reprend la poussière remboursée ; l'écran lit `newStars[nom]` sans vérifier → `BriarLoadout.EnsureProfile` ; icônes teintées par l'onglet → patch `UI_StarIcon.Setup`.
+  - Commandes : `briar_stars` (niveaux, Mouvement, effets actifs), `briar_stars_unlock`, `briar_stars_reset`.
+  - Reste : équilibrage, FX des étoiles et de Ghost, Flash pour un client en co-op (téléportation calculée côté serveur seulement), textes FR.
 - Perf : ne jamais appeler `NetworkedManagerBase<T>.instance` à chaque image hors partie (recherche dans toute la scène) : utiliser `softInstance`. Mesure : `briar_perf`.
 
 **Prochaines étapes, à demander à l'utilisateur avant de coder** (guide §9) :

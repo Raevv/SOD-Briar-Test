@@ -3,7 +3,7 @@
 > Fiche générée par `tools/LolVfx` depuis le JSON du mod Workshop Yone (`assets/star_vfx/stars_lol_vfx.json`), puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
-**Statut** : 🎮 en test en jeu (validé dans Unity le 2026-12-13)
+**Statut** : ✅ validé dans Unity et en jeu (2026-12-13)
 
 ## Résumé
 
@@ -40,6 +40,7 @@ Durée totale estimée : **1.35 s**.
 | 2026-12-13 | « il n'y a pas les FX » du Flash | Version initiale (valeurs LoL converties, formes Legacy traduites à la main) |
 | 2026-12-13 | contrôle des captures | rayon `Beam` en rafale (invisible sinon), `GroundGlow` à plat (`ground: true`, nouvelle clé du générateur), `FlareCore` en additif (carré noir) |
 | 2026-12-13 | « Validé » (revue Unity) | branché : emplacements `FxFlashFrom` / `FxFlashTo` dans `St_Briar_Flash`, joués par le serveur (`BriarLoadout.PlayFlashFx`, `DewEffect.PlayNewNetworked`) |
+| 2026-12-13 | « tout est validé » (test en jeu) | statut ✅ |
 
 ## Données (lues par le générateur Unity)
 

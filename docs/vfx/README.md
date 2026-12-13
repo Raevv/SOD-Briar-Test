@@ -55,4 +55,4 @@ Source : JSON des mods Workshop de richie (`stars_lol_vfx.json`), lu par `tools/
 
 | FX | Départ | Arrivée | Statut |
 |---|---|---|---|
-| Flash | [Global_SS_Flash](Global_SS_Flash.md) | [Global_SS_Flash_02](Global_SS_Flash_02.md) | 🎮 validé dans Unity, en test en jeu |
+| Flash | [Global_SS_Flash](Global_SS_Flash.md) | [Global_SS_Flash_02](Global_SS_Flash_02.md) | ✅ validé dans Unity et en jeu (2026-12-13) |
