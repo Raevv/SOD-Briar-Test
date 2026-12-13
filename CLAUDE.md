@@ -4,16 +4,17 @@ But : ajouter **Briar** (League of Legends) comme Traveler jouable dans *Shape o
 Fan project non officiel. L'utilisateur débute en C#/Unity mais maîtrise la 3D (Maya, Substance). Expliquer brièvement, avancer par petites étapes testables, répondre en français.
 L'utilisateur teste en jeu lui-même : après chaque déploiement, lui dire quoi tester puis lire `Player.log` (lignes `[Briar]`).
 
-## Reprise : état du projet (mis à jour le 2026-12-12)
+## Reprise : état du projet (mis à jour le 2026-12-13)
 **Fait et testé en jeu** (détail : `docs/HERO_MOD_GUIDE.md` §6) :
 - Briar sélectionnable dans le lobby, partie solo OK (héros cloné de Vesper, enregistré à l'exécution).
 - Attaque de base propre (normale + critique) ; **Q Head Rush** (bond, dégâts, étourdissement, -20 % armure, soin ; cloné du souvenir Chomp).
 - **Vrai modèle de Briar** (`assets-source/briar.glb` → Unity/glTFast → `briar.bundle`) au shader du jeu, avec ses animations : idle, course, mort, attaques `Attack*_A+_B` fusionnées, Q `Spell1_mid+Spell1_Exit` sur 0,75 s.
 - Écran de maîtrise bloqué au lancement : corrigé (`BriarRewardFix`).
+- **VFX des auto-attaques** (2026-12-13) : traînée + impact de LoL, un FX par animation (`Attack1_AB`, `Attack2_AB`, critique), ×1,25, impact sur la cible ou devant Briar sans cible. Méthode : `docs/VFX_GUIDE.md`, fiches `docs/vfx/`.
 
 **Prochaines étapes, à demander à l'utilisateur avant de coder** (guide §9) :
 1. **Décision W/E** (§9.1) : options 1/2/3, la 1 est recommandée (W *Blood Frenzy* sur Mouvement, E en souvenir commun). Ensuite : Identité *Crimson Curse* → R *Certain Death* → Mouvement → E.
-2. **Effets visuels** (§9.2) : l'utilisateur peut fournir des PNG de textures LoL dans `assets-source/vfx/<sort>/` ; d'abord vérifier que le jeu affiche nos particules.
+2. **Effets visuels des sorts** (§9.2) : même chaîne que les auto-attaques (`tools/LolVfx` → fiche → `build-vfx` → `BriarVfx.cs`), un FX par animation ; d’abord la frénésie (W) une fois le W codé.
 3. Petits restes (§9.3) : course latérale/arrière, icônes, textes FR/EN, co-op.
 
 **Créer un autre personnage plus tard** : suivre la recette du guide **§8** (étapes, carte du code générique/spécifique, pièges vérifiés).

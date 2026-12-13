@@ -42,7 +42,15 @@ Le moteur d'effets est `DewEffect` (`Dew.Core/DewEffect.cs`, 2 750 lignes) :
 
 ---
 
-## 3. Plan d'intégration pour Briar (étape 8 de la session VFX)
+## 3. Intégration dans le mod (✅ validée en jeu le 2026-12-13, `mods/Briar/BriarVfx.cs`)
+
+**Ce qui a été fait** (le plan initial suit) :
+- Bundle `assets/briar_vfx.bundle` : copies des prefabs sans le script de prévisualisation + `briar_vfx_uv.txt` (réglages de défilement), lus par le mod. Le shader URP *Particles/Unlit* du bundle s’affiche tel quel en jeu ✅ (`briar_fx_shader` bascule sur `Dew/Dew Particles Unlit` si besoin).
+- **Traînée** : jouée en local par `Ai_Briar_Attack.OnCreate` (toutes les machines, au moment du coup), variante choisie d’après le dernier clip joué par l’animateur de Briar (patch de `EntityAnimation.UserCode_RpcPlayAbilityAnimation…`). Les visuels de Vesper (`startEffect`…) sont coupés (particules, rendus, lumières), le son et la secousse restent.
+- **Impact** : notre prefab est ajouté **dans** `fxHitMain`/`fxHitSub` (joués par le serveur pour tous, par chemin) ; sans cible, il est joué en local 1,2 m devant Briar.
+- **Pièges vérifiés en jeu** : (1) le shader de particules ignore `_BaseMap_ST` → défilement par les UV du maillage ; (2) un effet n’est placé sur sa cible que par un composant `IAttachableToEntity` : ajouter `FxAttachToEntity` (ceux de Vesper étaient sur ses enfants coupés) ; (3) `playOnAwake = false` sur les particules rangées dans un prefab du jeu, sinon elles partent dès que l’objet s’active (impact en double sur Briar) ; (4) taille finale ×1,25 (`scale` des fiches) pour la lisibilité.
+
+### Plan initial
 
 1. **Bundle** : nos prefabs d'effets dans un bundle à part (`briar_vfx.bundle`) ou dans `briar.bundle` (même script de build).
 2. **Test** : commande console `briar_fx <nom>` qui fait `DewEffect.PlayNew(prefab, hero)` sur notre héros, en local.
