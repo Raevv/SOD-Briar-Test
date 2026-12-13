@@ -295,18 +295,41 @@ static class Program
                 LolValue acc = Val(e, "worldAcceleration");
                 if (acc?.Start != null && acc.Start.Any(x => x != 0)) data.AppendLine($"  acceleration: {V(acc.Start.Select(x => x * LolToUnity))}");
                 LolValue ep = Val(e, "EmitterPosition");
-                if (ep?.Start != null && ep.Start.Any(x => x != 0)) data.AppendLine($"  offset: {V(ep.Start.Select(x => x * LolToUnity))}");
                 Node ss = e.Child("SpawnShape");
-                if (ss != null)
+                // Legacy shape (type VfxShapeLegacy, or unnamed hash 0xee39916f): emitOffset = a fixed offset added to
+                // EmitterPosition (plain vec3 or ValueVector3). Box: Size = spawn volume (approximated by a sphere).
+                float[] pos = ep?.Start?.ToArray() ?? new float[] { 0, 0, 0 };
+                string posNote = "";
+                bool legacy = ss != null && (ss.Type == "VfxShapeLegacy" || ss.Type == "0xee39916f");
+                if (legacy)
                 {
-                    string r = ss.Child("radius")?.Value;
-                    string radial = ss.Child("flags")?.Value == "1" ? " radial" : "";
-                    data.AppendLine(ss.Type switch
+                    Node eo = ss.Child("emitOffset");
+                    float[] o = eo == null ? null : eo.Value != null && eo.Value.Contains('{') ? Vec(eo.Value) : Val(ss, "emitOffset")?.Start?.ToArray();
+                    if (o != null && o.Length >= 3 && o.Any(x => x != 0))
                     {
-                        "VfxShapeSphere" => $"  spawn: sphere {N(F(r ?? "0") * LolToUnity)}{radial}",
-                        "VfxShapeCylinder" => $"  spawn: cylinder {N(F(r ?? "0") * LolToUnity)}{radial}",
-                        _ => $"  spawn: {ss.Type}",
-                    });
+                        for (int i = 0; i < 3; i++) pos[i] += o[i];
+                        posNote = $"  # Legacy emitOffset {V(o)}";
+                    }
+                }
+                if (pos.Any(x => x != 0)) data.AppendLine($"  offset: {V(pos.Select(x => x * LolToUnity))}{posNote}");
+                if (ss != null && !legacy)
+                {
+                    if (ss.Type == "VfxShapeBox")
+                    {
+                        float[] boxSize = ss.Child("Size") != null ? Vec(ss.Child("Size").Value) : null;
+                        if (boxSize != null && boxSize.Any(x => x != 0)) data.AppendLine($"  spawn: sphere {N(boxSize.Max() * 0.5f * LolToUnity)}  # Box {V(boxSize)}");
+                    }
+                    else
+                    {
+                        string r = ss.Child("radius")?.Value;
+                        string radial = ss.Child("flags")?.Value == "1" ? " radial" : "";
+                        data.AppendLine(ss.Type switch
+                        {
+                            "VfxShapeSphere" => $"  spawn: sphere {N(F(r ?? "0") * LolToUnity)}{radial}",
+                            "VfxShapeCylinder" => $"  spawn: cylinder {N(F(r ?? "0") * LolToUnity)}{radial}",
+                            _ => $"  # TODO spawn {ss.Type}: shape not converted",
+                        });
+                    }
                 }
 
                 // texture handling

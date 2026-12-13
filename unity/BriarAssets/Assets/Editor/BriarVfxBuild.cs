@@ -29,6 +29,8 @@ public static class BriarVfxBuild
     // LoL mesh particles (swipes) are modelled facing +Z like the converted model, but LoL rotates them by
     // birthRotation Y = -180: in Unity that puts them behind Briar. Verified on the preview captures (2026-12-13).
     const float MeshYawFix = 180f;
+    // Life given to LoL "endless" particles (lifetime -1): the mod stops and destroys the effect itself.
+    public const float PersistentLife = 3600f;
 
     static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", ".."));
     static string SheetDir => Path.Combine(RepoRoot, "docs", "vfx");
@@ -194,13 +196,15 @@ public static class BriarVfxBuild
         bool isMesh = shape.StartsWith("mesh ");
         string facing = e.Get("facing", "camera");
         float life = F(e.Get("lifetime", "1"));
+        if (life < 0) life = PersistentLife;        // LoL particleLifetime -1 = lives until the effect is stopped (persistent FX)
         var lifeR = Ranges(e.Get("lifetimeRandom"));
         float maxLife = life * (lifeR.TryGetValue("", out var lr) ? lr.max : 1);
 
         // --- main
         var main = ps.main;
         main.duration = Mathf.Max(F(e.Get("emitterDuration", "0")), maxLife, 0.05f);
-        main.loop = false;
+        // persistent sheet (an emitter with lifetime -1): the emitters that spawn over time keep spawning until stopped
+        main.loop = e.Has("rate") && s.emitters.Any(x => F(x.Get("lifetime", "1")) < 0);
         main.playOnAwake = true;
         main.startDelay = F(e.Get("delay", "0"));   // LoL emitter delay (seconds after the effect starts)
         main.startLifetime = lifeR.TryGetValue("", out var lr2) ? new ParticleSystem.MinMaxCurve(life * lr2.min, life * lr2.max) : new ParticleSystem.MinMaxCurve(life);
@@ -590,6 +594,21 @@ public static class BriarVfxBuild
                     inst.transform.localPosition = new Vector3(0, 0.9f, 0);
                     inst.transform.localRotation = Quaternion.Euler(0, 180, 0);
                 }
+                else if (s.attach == "targetGround")
+                {
+                    // ground FX (zone): at the target's feet, facing Briar
+                    inst.transform.SetParent(target, false);
+                    inst.transform.localRotation = Quaternion.Euler(0, 180, 0);
+                }
+                else if (s.attach.StartsWith("bone "))
+                {
+                    // "bone <Name>": in game, on that bone of Briar's model; the preview mannequin has no bones,
+                    // so the effect sits where her hands are (R_ = her right = +X here, L_ = -X; others: chest)
+                    string bone = s.attach.Substring(5);
+                    float side = bone.StartsWith("R_") ? 1 : bone.StartsWith("L_") ? -1 : 0;
+                    inst.transform.SetParent(station, false);
+                    inst.transform.localPosition = side != 0 ? new Vector3(0.3f * side, 0.95f, 0.25f) : new Vector3(0, 1.1f, 0);
+                }
                 else inst.transform.SetParent(station, false);
                 fx.Add(inst);
                 parts.Add(s.effect.Replace("Briar_Base_", ""));
@@ -707,7 +726,7 @@ public static class BriarVfxBuild
             foreach (GameObject other in p.effects) other.SetActive(mine.Contains(other));
             // The 4 capture times fit a 0.5 s effect (attacks); longer effects (spells) are spread over their duration.
             var systems = mine.SelectMany(f => f.GetComponentsInChildren<ParticleSystem>(true)).ToList();
-            float duration = systems.Select(ps => ps.main.startDelay.constantMax + ps.main.startLifetime.constantMax).DefaultIfEmpty(0.5f).Max();
+            float duration = systems.Where(ps => ps.main.startLifetime.constantMax < PersistentLife).Select(ps => ps.main.startDelay.constantMax + ps.main.startLifetime.constantMax).DefaultIfEmpty(0.5f).Max();
             float stretch = Mathf.Max(1f, duration / 0.5f);
             float[] shots = times.Select(t => t * stretch).ToArray();
             var strip = new Texture2D(960 * times.Length / 2, 540 / 2 * 1, TextureFormat.RGB24, false);

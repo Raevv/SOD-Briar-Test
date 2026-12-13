@@ -1,0 +1,133 @@
+# Briar_Base_Z_Frenzy_DaggersL
+
+> Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
+> chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
+
+**Statut** : 🔧 en revue Unity
+
+## Résumé
+
+Lueur persistante de la dague gauche pendant toute la frénésie.
+
+- **Quand** : comme `Z_Frenzy_Daggers`.
+- **Où** : os `L_Hand` du modèle de Briar.
+- **Branchement dans le mod** : comme `Z_Frenzy_Daggers`.
+
+## Émetteurs
+
+| # | Nom | Forme | Texture | Fusion | Particules | Vie (s) | Taille (m) | Couleur de départ |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `GlowFlash` | quad | `briar_base_alpha_backdrop` | additive | 5/s | 0.5 | 3.7 3.7 | 0.92 0.27 0.83 0.35 |
+| 2 | `Core` | maillage `briar_z_dagger_newedge` | `briar_base_r_mis_outline` | alpha | 1 d'un coup | -1 | ×1 1 1 | 1 1 1 1 |
+| 3 | `Mid` | maillage `briar_z_dagger_outer` | `briar_base_r_explosion_horizontaledge_v2` | alpha | 1 d'un coup | -1 | ×1 1 1 | 0.8588 0.8588 0.8588 1 |
+| 4 | `BG` | maillage `briar_z_dagger_outer` | `briar_base_r_explosion_horizontaledge_v2` | alpha | 1 d'un coup | -1 | ×1 1 1 | 0.2057 0.2057 0.2057 1 |
+| 5 | `Additive` | maillage `briar_z_dagger_newedge` | `briar_base_r_mis_outline` | additive | 1 d'un coup | -1 | ×1 1 1 | 1 1 1 0.63 |
+
+Durée totale estimée : **0.5 s**.
+
+## Conversion et approximations
+
+- **Déclenchement** : le fichier d'événements d'animation de LoL n'est pas fourni ; effet associé par son nom, moment calé à l'œil.
+- **Formes d'apparition** : `VfxShapeLegacy` (et le hachage `0xee39916f`) : `emitOffset` ajouté à `offset` (LolVfx, 2026-12-13) ; `VfxShapeBox` approchée par une sphère.
+- `scale: 1.25` d'emblée, comme les effets d'auto-attaque validés.
+- `lifetime: -1` : effet persistant (voir `Z_Frenzy_Daggers`).
+
+## Historique des ajustements
+
+| Date | Demande | Changement |
+|---|---|---|
+| 2026-12-13 | Version initiale (valeurs LoL converties) | — |
+
+## Données (lues par le générateur Unity)
+
+```vfx
+effect: Briar_Base_Z_Frenzy_DaggersL
+attach: bone L_Hand
+anims: W_Cast
+scale: 1.25
+
+emitter: GlowFlash
+  shape: quad
+  texture: briar_base_alpha_backdrop
+  blend: additive
+  order: 100
+  rate: 5
+  lifetime: 0.5
+  size: 3.7 3.7 3.7
+  sizeRandom: x=0.5..1
+  sizeCurve: 0=1 1 1 | 1=0.7 0.7 0.7
+  color: 0.92 0.27 0.83 0.35
+  colorRandom: a=0.7..1
+  colorCurve: 0=1 1 1 0 | 0.5=1 1 1 1 | 1=1 1 1 0
+  facing: local
+  velocity: -1.5 0 0
+  offset: -0.1 0 0  # Legacy emitOffset -10 0 0
+
+emitter: Core
+  shape: mesh briar_z_dagger_newedge
+  texture: briar_base_r_mis_outline
+  blend: alpha
+  order: 3
+  emitterDuration: 1
+  burst: 1
+  lifetime: -1
+  size: 1 1 1
+  color: 1 1 1 1
+  facing: local
+  offset: 0.2 0 0  # Legacy emitOffset 20 0 0
+  uvOffset: 0 -0.1
+  uvScroll: 0=1.7 0
+  uvScale: 1 1.5
+  doubleSided: true
+  textureMult: briar_base_z_dagger_gradient
+
+emitter: Mid
+  shape: mesh briar_z_dagger_outer
+  texture: briar_base_r_explosion_horizontaledge_v2
+  blend: alpha
+  order: 2
+  emitterDuration: 1
+  burst: 1
+  lifetime: -1
+  size: 1 1 1
+  color: 0.8588 0.8588 0.8588 1
+  facing: local
+  offset: 0.2 0 0  # Legacy emitOffset 20 0 0
+  uvScroll: 0=1.5 0
+  uvScale: 0.7 0.8
+  doubleSided: true
+
+emitter: BG
+  shape: mesh briar_z_dagger_outer
+  texture: briar_base_r_explosion_horizontaledge_v2
+  blend: alpha
+  order: 1
+  emitterDuration: 1
+  burst: 1
+  lifetime: -1
+  size: 1 1 1
+  color: 0.2057 0.2057 0.2057 1
+  facing: local
+  offset: 0.2 0 0  # Legacy emitOffset 20 0 0
+  uvScroll: 0=1.5 0
+  uvScale: 0.7 0.6
+  doubleSided: true
+
+emitter: Additive
+  shape: mesh briar_z_dagger_newedge
+  texture: briar_base_r_mis_outline
+  blend: additive
+  order: 4
+  emitterDuration: 1
+  burst: 1
+  lifetime: -1
+  size: 1 1 1
+  color: 1 1 1 0.63
+  facing: local
+  offset: 0.2 0 0  # Legacy emitOffset 20 0 0
+  uvOffset: 0 -0.1
+  uvScroll: 0=1.7 0
+  uvScale: 1 1.5
+  doubleSided: true
+  textureMult: briar_base_z_dagger_gradient
+```
