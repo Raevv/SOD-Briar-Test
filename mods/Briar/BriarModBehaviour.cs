@@ -15,9 +15,12 @@ namespace BriarMod
         public override void OnConfigChanged()
         {
             base.OnConfigChanged();
+            // Co-op client: the host's values stay in use until you leave it (yours are saved, applied later).
+            if (BriarNet.UsingHostSettings) { BriarLog.Info("Settings saved; the host's values stay in use while connected"); return; }
             BriarPassive.Apply(passive);
             BriarQTuning.Apply(headRush);
             BriarW.Apply(bloodFrenzy);
+            BriarNet.Resend(); // host: send the new values to the clients
         }
 
         private void Awake()
@@ -27,6 +30,7 @@ namespace BriarMod
 
             BriarLog.Info($"Loading {mod.metadata.id} v{mod.metadata.modVer} from {mod.path}");
             harmony.PatchAll(typeof(BriarModBehaviour).Assembly);
+            BriarNet.Init(this);
             BriarPassive.Apply(passive);
             BriarQTuning.Apply(headRush);
             BriarW.Apply(bloodFrenzy);
@@ -50,6 +54,8 @@ namespace BriarMod
         private void Update()
         {
             long t = BriarPerf.Begin();
+            try { BriarNet.Tick(); }
+            catch (System.Exception e) { BriarLog.Error("Net tick failed", e); }
             try { BriarW.Tick(); }
             catch (System.Exception e) { BriarLog.Error("W tick failed", e); }
             try { BriarW.ClientTick(); }
@@ -71,6 +77,7 @@ namespace BriarMod
 
         private void OnDestroy()
         {
+            BriarNet.Shutdown();
             BriarW.Clear();
             BriarPassive.Clear();
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
