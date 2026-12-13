@@ -32,7 +32,7 @@ public class Ai_Briar_Attack : MeleeAttackInstance
     // Runs on the server only (MeleeAttackInstance.OnCreate returns early on clients).
     public override void OnHit(Entity entity, bool isMain)
     {
-        base.OnHit(entity, isMain);
+        base.OnHit(entity, isMain); // W Blood Frenzy hooks every hero's attacks in Actor.DoBasicAttackHit (BriarW.cs)
         _hits++;
         if (_hits <= 5 || _hits % 25 == 0)
         {

@@ -67,6 +67,7 @@ namespace BriarMod
 
         public static void Unload()
         {
+            Meshes.Clear();
             foreach (Sprite s in Icons.Values) if (s != null) Object.Destroy(s);
             Icons.Clear();
             if (_bundle != null) _bundle.Unload(true); // also destroys objects loaded from it
@@ -77,6 +78,18 @@ namespace BriarMod
         }
 
         public static AnimationClip Clip(string name) => name != null && Clips.TryGetValue(name, out AnimationClip c) ? c : null;
+
+        // W Blood Frenzy look: two copies of the mesh made by BriarBuild (same submeshes/materials; normal hides
+        // HeadFrenzy + FrenzyDaggers, frenzy hides HeadBase). Null with an older bundle.
+        private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
+
+        public static Mesh GetMesh(string name)
+        {
+            if (Meshes.TryGetValue(name, out Mesh m) && m != null) return m;
+            m = _bundle != null ? _bundle.LoadAsset<Mesh>(name) : null;
+            if (m != null) Meshes[name] = m;
+            return m;
+        }
 
         // Replaces the visible body of a (cloned, inactive) skin by our model.
         public static void ApplyToSkin(Skin skin)

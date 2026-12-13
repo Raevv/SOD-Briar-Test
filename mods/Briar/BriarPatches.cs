@@ -15,12 +15,17 @@ namespace BriarMod
     {
         private static bool Prefix(string guid, ref Object __result)
         {
-            if (guid != null && BriarRegistry.ObjectsByGuid.TryGetValue(guid, out Object obj))
+            long t = BriarPerf.Begin();
+            try
             {
-                __result = obj;
-                return false;
+                if (guid != null && BriarRegistry.ObjectsByGuid.TryGetValue(guid, out Object obj))
+                {
+                    __result = obj;
+                    return false;
+                }
+                return true;
             }
-            return true;
+            finally { BriarPerf.End(BriarPerf.LoadRaw, t); }
         }
     }
 
@@ -37,7 +42,9 @@ namespace BriarMod
     {
         private static void Postfix(string type, ref bool __result)
         {
+            long t = BriarPerf.Begin();
             if (type == BriarRegistry.HeroName && BriarRegistry.IsRegistered) __result = true;
+            BriarPerf.End(BriarPerf.HeroIncluded, t);
         }
     }
 
@@ -47,7 +54,9 @@ namespace BriarMod
     {
         private static void Postfix(string type, ref bool __result)
         {
-            if (type != null && type.StartsWith("St_Briar") && BriarRegistry.IsRegistered) __result = true;
+            long t = BriarPerf.Begin();
+            if (type != null && type.StartsWith("St_Briar", System.StringComparison.Ordinal) && BriarRegistry.IsRegistered) __result = true;
+            BriarPerf.End(BriarPerf.SkillIncluded, t);
         }
     }
 
@@ -56,7 +65,9 @@ namespace BriarMod
     {
         private static void Postfix(string type, ref bool __result)
         {
-            if (type != null && type.StartsWith("Skin_Briar") && BriarRegistry.IsRegistered) __result = true;
+            long t = BriarPerf.Begin();
+            if (type != null && type.StartsWith("Skin_Briar", System.StringComparison.Ordinal) && BriarRegistry.IsRegistered) __result = true;
+            BriarPerf.End(BriarPerf.SkinIncluded, t);
         }
     }
 
@@ -87,6 +98,7 @@ namespace BriarMod
                 d.skills[PKey] = BuildPassiveText();
                 if (!_injected.Contains(d.skills)) _injected.Add(d.skills);
             }
+            if (!d.skills.ContainsKey(WKey)) { d.skills[WKey] = BuildWText(); if (!_injected.Contains(d.skills)) _injected.Add(d.skills); }
             if (d.skills.ContainsKey(QKey)) return;
             if (!d.skills.TryGetValue(QSourceKey, out SkillData src) || src == null) return;
             _qConfigCount = Mathf.Max(1, src.configs.Count); // one text per trigger config (same count as Chomp)
@@ -135,6 +147,60 @@ namespace BriarMod
             return data;
         }
 
+        // ------------------------------------------------------------ W Blood Frenzy (common memory), 3 configs
+        public const string WKey = "Briar_W";
+
+        public static void RefreshWText()
+        {
+            foreach (Dictionary<string, SkillData> skills in _injected)
+                if (skills != null && skills.ContainsKey(WKey)) skills[WKey] = BuildWText();
+        }
+
+        private static SkillData BuildWText()
+        {
+            BriarWSettings s = BriarW.S;
+            string Y(string t) => "<color=yellow>" + t + "</color>";
+            string N(float v) => v.ToString("0.##");
+            List<LocaleNode> Frenzy()
+            {
+                var n = new List<LocaleNode>();
+                void T(string t) => n.Add(new LocaleNode { type = LocaleNodeType.Text, textData = t });
+                void E(string f, string fmt) => n.Add(Expr("St_Briar_W::" + f, fmt));
+                if (s.healthCostPercent > 0f) T($"Costs {N(s.healthCostPercent)}% of current {Y("Health")}. ");
+                T($"Dash forward and enter a {Y("Frenzy")} for {N(s.frenzyDuration)} seconds if an enemy is nearby. " +
+                  $"While frenzied, gain ");
+                E("wAttackSpeed", "P0");
+                T($" {Y("Attack Speed")} and ");
+                E("wMoveSpeed", "P0");
+                T($" {Y("Movement Speed")}, but lose control of movement and attacks: chase and attack the nearest enemy. " +
+                  $"{Y("Basic attacks")} deal ");
+                E("wAttackDamage", "P0");
+                T(" damage");
+                if (s.cleaveRadius > 0f) T($" and hit enemies around the target (no {Y("Bleed")})");
+                T($". The {Y("Frenzy")} ends early if no enemy is left nearby. Cast again: {Y("Snack Attack")}.");
+                return n;
+            }
+            List<LocaleNode> Snack()
+            {
+                var n = new List<LocaleNode>();
+                void T(string t) => n.Add(new LocaleNode { type = LocaleNodeType.Text, textData = t });
+                void E(string f, string fmt) => n.Add(Expr("St_Briar_W::" + f, fmt));
+                T($"The next {Y("basic attack")} deals ");
+                E("wSnackDamage", "#,##0");
+                T($" bonus {Y("physical damage")} plus {N(s.snackMissingHpPercent)}% of the target's missing {Y("Health")} " +
+                  $"({N(s.snackMonsterMultiplier)}% against monsters), and {Y("restores")} Health equal to ");
+                E("wSnackHeal", "P0");
+                T(" of the damage dealt.");
+                if (s.snackEndsFrenzy) T($" Ends the {Y("Frenzy")}.");
+                return n;
+            }
+            var data = new SkillData { memory = "Briar gives in to the hunger.", configs = new List<SkillConfigData>() };
+            data.configs.Add(new SkillConfigData { name = "Blood Frenzy", description = Frenzy(), shortDescription = "Dash, then frenzy: forced attacks on the nearest enemy, bonus speed." });
+            data.configs.Add(new SkillConfigData { name = "Snack Attack", description = Snack(), shortDescription = "Empowered attack: bonus damage and heal." });
+            data.configs.Add(new SkillConfigData { name = "Snack Attack", description = Snack(), shortDescription = "Next frenzied attack is a Snack Attack." });
+            return data;
+        }
+
         private static LocaleNode Expr(string key, string format) => new LocaleNode
         {
             type = LocaleNodeType.Expression,
@@ -147,7 +213,7 @@ namespace BriarMod
 
         public static void RemoveSkillTexts()
         {
-            foreach (Dictionary<string, SkillData> skills in _injected) { skills?.Remove(QKey); skills?.Remove(PKey); }
+            foreach (Dictionary<string, SkillData> skills in _injected) { skills?.Remove(QKey); skills?.Remove(PKey); skills?.Remove(WKey); }
             _injected.Clear();
         }
 
@@ -214,7 +280,9 @@ namespace BriarMod
                 if (dict == null) { BriarLog.Warn("Passive text: no fieldInfos (values will show as errors)"); return; }
                 foreach ((System.Type type, string f) in new[] {
                     (typeof(St_Briar_P), "bleedTick"), (typeof(St_Briar_P), "bleedHeal"), (typeof(St_Briar_P), "healAmp"),
-                    (typeof(St_Briar_Q), "qDamage"), (typeof(St_Briar_Q), "qArmorShred"), (typeof(St_Briar_Q), "qCooldown") })
+                    (typeof(St_Briar_Q), "qDamage"), (typeof(St_Briar_Q), "qArmorShred"), (typeof(St_Briar_Q), "qCooldown"),
+                    (typeof(St_Briar_W), "wAttackSpeed"), (typeof(St_Briar_W), "wMoveSpeed"), (typeof(St_Briar_W), "wAttackDamage"),
+                    (typeof(St_Briar_W), "wSnackDamage"), (typeof(St_Briar_W), "wSnackHeal") })
                 {
                     var fi = type.GetField(f);
                     dict[type.Name + "::" + f] = new DewFieldInfo
@@ -233,7 +301,7 @@ namespace BriarMod
         {
             value = null;
             if (key == null || !BriarRegistry.IsRegistered) return false;
-            bool ours = key.StartsWith("Hero_Briar") || key.StartsWith("Skin_Briar");
+            bool ours = key.StartsWith("Hero_Briar", System.StringComparison.Ordinal) || key.StartsWith("Skin_Briar", System.StringComparison.Ordinal);
             if (!ours) return false;
             if (Ui.TryGetValue(key, out value)) return true;
             string fallback = key.Replace("Hero_Briar", "Hero_Vesper").Replace("Skin_Briar", "Skin_Vesper");
@@ -245,7 +313,12 @@ namespace BriarMod
     [HarmonyPatch(typeof(DewLocalization), nameof(DewLocalization.data), MethodType.Getter)]
     internal static class Patch_DewLocalization_Data
     {
-        private static void Postfix(PerLanguageLocalizationData __result) => BriarTexts.EnsureSkillTexts(__result);
+        private static void Postfix(PerLanguageLocalizationData __result)
+        {
+            long t = BriarPerf.Begin();
+            BriarTexts.EnsureSkillTexts(__result);
+            BriarPerf.End(BriarPerf.LocData, t);
+        }
     }
 
     [HarmonyPatch(typeof(DewLocalization), nameof(DewLocalization.GetUIValue), typeof(string))]
@@ -253,8 +326,13 @@ namespace BriarMod
     {
         private static bool Prefix(string key, ref string __result)
         {
-            if (BriarTexts.TryGet(key, out string v)) { __result = v; return false; }
-            return true;
+            long t = BriarPerf.Begin();
+            try
+            {
+                if (BriarTexts.TryGet(key, out string v)) { __result = v; return false; }
+                return true;
+            }
+            finally { BriarPerf.End(BriarPerf.UiValue, t); }
         }
     }
 
@@ -263,8 +341,13 @@ namespace BriarMod
     {
         private static bool Prefix(string key, ref string value, ref bool __result)
         {
-            if (BriarTexts.TryGet(key, out string v)) { value = v; __result = true; return false; }
-            return true;
+            long t = BriarPerf.Begin();
+            try
+            {
+                if (BriarTexts.TryGet(key, out string v)) { value = v; __result = true; return false; }
+                return true;
+            }
+            finally { BriarPerf.End(BriarPerf.TryUiValue, t); }
         }
     }
 }
