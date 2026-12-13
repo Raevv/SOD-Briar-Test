@@ -111,7 +111,9 @@ namespace BriarMod
     {
         private static void Postfix(EntityAnimation __instance, ref DewAnimationClip __result)
         {
+            long t = BriarPerf.Begin();
             if (__result != null && BriarAnimations.IsBriarAnimator(__instance)) __result = BriarAnimations.Convert(__result, __instance);
+            BriarPerf.End(BriarPerf.ResolveClip, t);
         }
     }
 }

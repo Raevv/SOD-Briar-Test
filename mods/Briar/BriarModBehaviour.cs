@@ -47,12 +47,22 @@ namespace BriarMod
         // Passive Crimson Curse (BriarPassive.cs): bleeds and hooks, server only.
         private void Update()
         {
+            long t = BriarPerf.Begin();
             try { BriarW.Tick(); }
             catch (System.Exception e) { BriarLog.Error("W tick failed", e); }
             try { BriarW.ClientTick(); }
             catch (System.Exception e) { BriarLog.Error("W client tick failed", e); }
             try { BriarPassive.Tick(); }
             catch (System.Exception e) { BriarLog.Error("Passive tick failed", e); }
+            BriarPerf.End(BriarPerf.Update, t);
+            BriarPerf.Frame();
+        }
+
+        [ConsoleCommand("Briar: toggles the per-frame cost measure (one [Briar] Perf line every 5 s)", "briar_perf")]
+        private void PerfCommand()
+        {
+            BriarPerf.Enabled = !BriarPerf.Enabled;
+            BriarLog.Info("Perf measure " + (BriarPerf.Enabled ? "ON" : "OFF"));
         }
 
         private void OnDestroy()

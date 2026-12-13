@@ -15,12 +15,17 @@ namespace BriarMod
     {
         private static bool Prefix(string guid, ref Object __result)
         {
-            if (guid != null && BriarRegistry.ObjectsByGuid.TryGetValue(guid, out Object obj))
+            long t = BriarPerf.Begin();
+            try
             {
-                __result = obj;
-                return false;
+                if (guid != null && BriarRegistry.ObjectsByGuid.TryGetValue(guid, out Object obj))
+                {
+                    __result = obj;
+                    return false;
+                }
+                return true;
             }
-            return true;
+            finally { BriarPerf.End(BriarPerf.LoadRaw, t); }
         }
     }
 
@@ -37,7 +42,9 @@ namespace BriarMod
     {
         private static void Postfix(string type, ref bool __result)
         {
+            long t = BriarPerf.Begin();
             if (type == BriarRegistry.HeroName && BriarRegistry.IsRegistered) __result = true;
+            BriarPerf.End(BriarPerf.HeroIncluded, t);
         }
     }
 
@@ -47,7 +54,9 @@ namespace BriarMod
     {
         private static void Postfix(string type, ref bool __result)
         {
-            if (type != null && type.StartsWith("St_Briar") && BriarRegistry.IsRegistered) __result = true;
+            long t = BriarPerf.Begin();
+            if (type != null && type.StartsWith("St_Briar", System.StringComparison.Ordinal) && BriarRegistry.IsRegistered) __result = true;
+            BriarPerf.End(BriarPerf.SkillIncluded, t);
         }
     }
 
@@ -56,7 +65,9 @@ namespace BriarMod
     {
         private static void Postfix(string type, ref bool __result)
         {
-            if (type != null && type.StartsWith("Skin_Briar") && BriarRegistry.IsRegistered) __result = true;
+            long t = BriarPerf.Begin();
+            if (type != null && type.StartsWith("Skin_Briar", System.StringComparison.Ordinal) && BriarRegistry.IsRegistered) __result = true;
+            BriarPerf.End(BriarPerf.SkinIncluded, t);
         }
     }
 
@@ -290,7 +301,7 @@ namespace BriarMod
         {
             value = null;
             if (key == null || !BriarRegistry.IsRegistered) return false;
-            bool ours = key.StartsWith("Hero_Briar") || key.StartsWith("Skin_Briar");
+            bool ours = key.StartsWith("Hero_Briar", System.StringComparison.Ordinal) || key.StartsWith("Skin_Briar", System.StringComparison.Ordinal);
             if (!ours) return false;
             if (Ui.TryGetValue(key, out value)) return true;
             string fallback = key.Replace("Hero_Briar", "Hero_Vesper").Replace("Skin_Briar", "Skin_Vesper");
@@ -302,7 +313,12 @@ namespace BriarMod
     [HarmonyPatch(typeof(DewLocalization), nameof(DewLocalization.data), MethodType.Getter)]
     internal static class Patch_DewLocalization_Data
     {
-        private static void Postfix(PerLanguageLocalizationData __result) => BriarTexts.EnsureSkillTexts(__result);
+        private static void Postfix(PerLanguageLocalizationData __result)
+        {
+            long t = BriarPerf.Begin();
+            BriarTexts.EnsureSkillTexts(__result);
+            BriarPerf.End(BriarPerf.LocData, t);
+        }
     }
 
     [HarmonyPatch(typeof(DewLocalization), nameof(DewLocalization.GetUIValue), typeof(string))]
@@ -310,8 +326,13 @@ namespace BriarMod
     {
         private static bool Prefix(string key, ref string __result)
         {
-            if (BriarTexts.TryGet(key, out string v)) { __result = v; return false; }
-            return true;
+            long t = BriarPerf.Begin();
+            try
+            {
+                if (BriarTexts.TryGet(key, out string v)) { __result = v; return false; }
+                return true;
+            }
+            finally { BriarPerf.End(BriarPerf.UiValue, t); }
         }
     }
 
@@ -320,8 +341,13 @@ namespace BriarMod
     {
         private static bool Prefix(string key, ref string value, ref bool __result)
         {
-            if (BriarTexts.TryGet(key, out string v)) { value = v; __result = true; return false; }
-            return true;
+            long t = BriarPerf.Begin();
+            try
+            {
+                if (BriarTexts.TryGet(key, out string v)) { value = v; __result = true; return false; }
+                return true;
+            }
+            finally { BriarPerf.End(BriarPerf.TryUiValue, t); }
         }
     }
 }

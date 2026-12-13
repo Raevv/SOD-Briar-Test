@@ -345,7 +345,9 @@ namespace BriarMod
 
         public static void ClientTick()
         {
-            ActorManager am = NetworkedManagerBase<ActorManager>.instance;
+            // softInstance, not instance: outside a run there is no ActorManager and instance would run
+            // FindObjectOfType twice per call, every frame (cost 50 ms/frame in the lobby).
+            ActorManager am = NetworkedManagerBase<ActorManager>.softInstance;
             if (am == null) return;
             foreach (Hero hero in am.allHeroes)
             {
