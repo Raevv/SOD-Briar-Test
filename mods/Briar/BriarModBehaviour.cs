@@ -10,12 +10,14 @@ namespace BriarMod
         // saved as QuickSave/Mods/<id>/BriarModBehaviour.passive.json. Keep the field name.
         public BriarPassiveSettings passive = new BriarPassiveSettings();
         public BriarQSettings headRush = new BriarQSettings(); // BriarModBehaviour.headRush.json
+        public BriarWSettings bloodFrenzy = new BriarWSettings(); // BriarModBehaviour.bloodFrenzy.json
 
         public override void OnConfigChanged()
         {
             base.OnConfigChanged();
             BriarPassive.Apply(passive);
             BriarQTuning.Apply(headRush);
+            BriarW.Apply(bloodFrenzy);
         }
 
         private void Awake()
@@ -27,6 +29,7 @@ namespace BriarMod
             harmony.PatchAll(typeof(BriarModBehaviour).Assembly);
             BriarPassive.Apply(passive);
             BriarQTuning.Apply(headRush);
+            BriarW.Apply(bloodFrenzy);
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
             BriarVfx.Load(mod.path);   // assets/briar_vfx.bundle, built by tools/build-vfx.ps1
             BriarRegistry.ModPath = mod.path;
@@ -44,12 +47,17 @@ namespace BriarMod
         // Passive Crimson Curse (BriarPassive.cs): bleeds and hooks, server only.
         private void Update()
         {
+            try { BriarW.Tick(); }
+            catch (System.Exception e) { BriarLog.Error("W tick failed", e); }
+            try { BriarW.ClientTick(); }
+            catch (System.Exception e) { BriarLog.Error("W client tick failed", e); }
             try { BriarPassive.Tick(); }
             catch (System.Exception e) { BriarLog.Error("Passive tick failed", e); }
         }
 
         private void OnDestroy()
         {
+            BriarW.Clear();
             BriarPassive.Clear();
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             if (BriarRegistry.CoroutineHost == this) BriarRegistry.CoroutineHost = null;
@@ -129,6 +137,42 @@ namespace BriarMod
             Entity e = Dew.SpawnEntity(prefab, pos, Quaternion.LookRotation(-hero.transform.forward),
                 NetworkedManagerBase<ActorManager>.instance.serverActor, DewPlayer.creep, hero.level);
             BriarLog.Info($"briar_dummy: spawned {(e != null ? e.GetType().Name : "null")} HP {(e != null ? e.maxHealth : 0):0}");
+        }
+
+        [ConsoleCommand("Briar: spawns 3 Mon_RedGiant at 3, 6 and 10 m around you (W targeting test, host only)", "briar_targets")]
+        private void TargetsCommand() => TargetsCommand("Mon_RedGiant");
+
+        [ConsoleCommand("Briar: spawns 3 of the given monster at 3, 6 and 10 m around you (host only)", "briar_targets")]
+        private void TargetsCommand(string monster)
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null || !Mirror.NetworkServer.active) { BriarLog.Warn("briar_targets: needs a run, as host"); return; }
+            Entity prefab = DewResources.GetByShortTypeName<Entity>(monster);
+            if (prefab == null) { BriarLog.Warn($"briar_targets: no entity named {monster}"); return; }
+            float[] dist = { 3f, 6f, 10f };
+            float[] angle = { 0f, 120f, 240f };
+            for (int i = 0; i < dist.Length; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, angle[i], 0f) * hero.transform.forward;
+                Entity e = Dew.SpawnEntity(prefab, hero.position + dir * dist[i], Quaternion.LookRotation(-dir),
+                    NetworkedManagerBase<ActorManager>.instance.serverActor, DewPlayer.creep, hero.level);
+                BriarLog.Info($"briar_targets: {(e != null ? e.GetType().Name : "null")} at {dist[i]} m");
+            }
+        }
+
+        [ConsoleCommand("Briar: resets the cooldown of Blood Frenzy (W, Movement slot) (host only)", "briar_w_reset")]
+        private void WResetCommand()
+        {
+            St_Briar_W w = BriarW.WOf(DewPlayer.local != null ? DewPlayer.local.hero : null);
+            if (w == null || !Mirror.NetworkServer.active) { BriarLog.Warn("briar_w_reset: no Blood Frenzy (or not host)"); return; }
+            BriarW.ResetCooldown(w);
+            BriarLog.Info("briar_w_reset: " + BriarW.Describe());
+        }
+
+        [ConsoleCommand("Briar: Blood Frenzy (W) live state: level, state, cooldown, speeds, frenzy target", "briar_w")]
+        private void WCommand()
+        {
+            BriarLog.Info("W state: " + BriarW.Describe());
         }
 
         [ConsoleCommand("Briar: registration status", "briar_status")]

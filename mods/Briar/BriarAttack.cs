@@ -32,7 +32,14 @@ public class Ai_Briar_Attack : MeleeAttackInstance
     // Runs on the server only (MeleeAttackInstance.OnCreate returns early on clients).
     public override void OnHit(Entity entity, bool isMain)
     {
-        base.OnHit(entity, isMain);
+        // W Blood Frenzy: frenzied attacks deal X% damage, cleave and may be the Snack Attack (BriarW).
+        float mult = BriarW.BeforeAttackHit(info.caster, isMain);
+        float main = mainTargetDamage, sub = subTargetDamage;
+        mainTargetDamage *= mult; subTargetDamage *= mult;
+        try { base.OnHit(entity, isMain); }
+        finally { mainTargetDamage = main; subTargetDamage = sub; }
+        try { BriarW.AfterAttackHit(info.caster, entity, isMain); }
+        catch (System.Exception e) { BriarLog.Error("W after-hit failed", e); }
         _hits++;
         if (_hits <= 5 || _hits % 25 == 0)
         {

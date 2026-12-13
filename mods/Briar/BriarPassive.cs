@@ -112,6 +112,7 @@ namespace BriarMod
         private static readonly Dictionary<Hero, System.Action<EventInfoDamage>> Hooked = new Dictionary<Hero, System.Action<EventInfoDamage>>();
         private static readonly DataProcessor<HealData, Actor, Entity> HealAmp = AmplifyHeal;
         private static bool _inTick; // our own bleed damage must not add stacks
+        public static bool SuppressStacks; // set by damage that must not add stacks (W frenzy cleave)
         private static int _logged;
 
         // Settings -> description values (and live gameplay, which reads S and the ScalingValues directly).
@@ -212,7 +213,7 @@ namespace BriarMod
 
         private static void OnDealDamage(Hero hero, EventInfoDamage info)
         {
-            if (_inTick || info.victim == null || info.victim.isDead || PassiveOf(hero) == null) return;
+            if (_inTick || SuppressStacks || info.victim == null || info.victim.isDead || PassiveOf(hero) == null) return;
             if (hero.GetRelation(info.victim) != EntityRelation.Enemy) return;
             if (info.damage.HasAttr(DamageAttribute.DamageShieldOnly)) return;
             if (!Bleeds.TryGetValue(info.victim, out Bleed b))

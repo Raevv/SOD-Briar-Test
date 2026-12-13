@@ -13,7 +13,11 @@ namespace BriarMod
     // still matches the cast. Runs locally on each client: nothing extra goes over the network.
     internal static class BriarAnimations
     {
-        private static readonly Dictionary<DewAnimationClip, DewAnimationClip> _converted = new Dictionary<DewAnimationClip, DewAnimationClip>();
+        private static readonly Dictionary<(DewAnimationClip, int, int), DewAnimationClip> _converted = new Dictionary<(DewAnimationClip, int, int), DewAnimationClip>();
+        // W Blood Frenzy (BriarW): frenzied attacks = these 3 clips in turn (strike + recovery joined at build time),
+        // crit = Crit_Frenzy, Snack Attack = Spell2_Attack. Mode from St_Briar_W.currentConfigIndex (synced).
+        private static readonly string[] FrenzyAttackClips = { "Attack1_Frenzy", "Attack2_Frenzy", "Attack3_Frenzy" };
+        private static readonly Dictionary<EntityAnimation, int> _frenzyCounter = new Dictionary<EntityAnimation, int>();
         // LoL attack = A (strike) + B (recovery), joined at build time (BriarBuild.Concat).
         private static readonly string[] AttackClips = { "Attack1_AB", "Attack2_AB", "Attack3_AB" };
 
@@ -25,10 +29,25 @@ namespace BriarMod
         public static bool IsBriarAnimator(EntityAnimation anim) =>
             anim != null && anim.animator != null && anim.animator.gameObject.name == BriarModel.BriarAsset;
 
-        public static DewAnimationClip Convert(DewAnimationClip src)
+        public static bool IsAttackClip(DewAnimationClip src)
+        {
+            string n = src != null ? src.name.ToLowerInvariant() : "";
+            return n.Contains("atk") || n.Contains("attack") || n.Contains("mace") || n.Contains("crit");
+        }
+
+        // mode: 0 = normal, 1 = frenzy, 2 = Snack Attack (attack clips only); variant = which frenzy attack (0-2).
+        public static DewAnimationClip Convert(DewAnimationClip src, EntityAnimation anim = null)
         {
             if (src == null || src.entries == null || src.entries.Length == 0) return src;
-            if (_converted.TryGetValue(src, out DewAnimationClip done) && done != null) return done;
+            int mode = 0, variant = 0;
+            if (anim != null && IsAttackClip(src)) mode = BriarW.StateOf(anim.GetComponent<Entity>());
+            if (mode == 1)
+            {
+                _frenzyCounter.TryGetValue(anim, out int c);
+                variant = c % FrenzyAttackClips.Length;
+                _frenzyCounter[anim] = c + 1;
+            }
+            if (_converted.TryGetValue((src, mode, variant), out DewAnimationClip done) && done != null) return done;
 
             DewAnimationClip dst = ScriptableObject.CreateInstance<DewAnimationClip>();
             dst.name = src.name + " (Briar)";
@@ -41,7 +60,7 @@ namespace BriarMod
             for (int i = 0; i < src.entries.Length; i++)
             {
                 DewAnimationEntry e = src.entries[i];
-                AnimationClip clip = Pick(src.name, i);
+                AnimationClip clip = Pick(src.name, i, mode, variant);
                 picked.Add(clip != null ? clip.name : "null");
                 dst.entries[i] = new DewAnimationEntry
                 {
@@ -52,16 +71,23 @@ namespace BriarMod
                     timeCurve = e != null ? e.timeCurve : default
                 };
             }
-            _converted[src] = dst;
-            BriarLog.Info($"Ability animation '{src.name}' ({src.entries.Length} entries, {src.entries[0]?.duration:0.00}s) -> Briar: {string.Join(", ", picked)} (played over {dst.entries[0].duration:0.00}s)");
+            _converted[(src, mode, variant)] = dst;
+            BriarLog.Info($"Ability animation '{src.name}'{(mode == 0 ? "" : mode == 1 ? " [frenzy " + variant + "]" : " [snack]")} ({src.entries.Length} entries, {src.entries[0]?.duration:0.00}s) -> Briar: {string.Join(", ", picked)} (played over {dst.entries[0].duration:0.00}s)");
             return dst;
         }
 
         // Which of Briar's clips for a game animation, from its name. Logged once per animation: refine from the log.
-        private static AnimationClip Pick(string source, int entryIndex)
+        private static AnimationClip Pick(string source, int entryIndex, int mode = 0, int variant = 0)
         {
             string n = source.ToLowerInvariant();
             string name;
+            if (mode == 2) return BriarModel.Clip("Spell2_Attack") ?? BriarModel.Clip("Attack1_AB");
+            if (mode == 1)
+            {
+                // Vesper crit = start (windup) + end (swing): the joined Crit_Frenzy on the swing, normal windup before.
+                if (n.Contains("crit")) return BriarModel.Clip(n.Contains("end") ? "Crit_Frenzy" : "Crit_A");
+                return BriarModel.Clip(FrenzyAttackClips[(variant + entryIndex) % FrenzyAttackClips.Length]) ?? BriarModel.Clip("Attack1_AB");
+            }
             // Vesper's crit = "...CritSwingStart" (windup, 0.5s) then "...CritSwingEnd" (swing, 1.2s).
             if (n.Contains("crit")) name = n.Contains("end") ? "Crit_B" : "Crit_A";
             else if (n.Contains("chomp") || n.Contains("briar_q")) name = "Spell1_MidExit";              // Q Head Rush: leap + landing
@@ -76,6 +102,7 @@ namespace BriarMod
         {
             foreach (DewAnimationClip c in _converted.Values) if (c != null) Object.Destroy(c);
             _converted.Clear();
+            _frenzyCounter.Clear();
         }
     }
 
@@ -84,7 +111,7 @@ namespace BriarMod
     {
         private static void Postfix(EntityAnimation __instance, ref DewAnimationClip __result)
         {
-            if (__result != null && BriarAnimations.IsBriarAnimator(__instance)) __result = BriarAnimations.Convert(__result);
+            if (__result != null && BriarAnimations.IsBriarAnimator(__instance)) __result = BriarAnimations.Convert(__result, __instance);
         }
     }
 }

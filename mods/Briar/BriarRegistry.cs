@@ -35,6 +35,8 @@ namespace BriarMod
         public const string QName = "St_Briar_Q";
         public const string SourcePassive = "St_D_Resolve"; // Vesper's Identity, cloned then emptied
         public const string PName = "St_Briar_P";          // Identity: Crimson Curse (logic in BriarPassive.cs)
+        public const string SourceW = "St_M_Charge";       // Vesper's Movement skill, cloned for its slot settings
+        public const string WName = "St_Briar_W";          // Movement slot: Blood Frenzy / Snack Attack (BriarW.cs)
 
         // Our own GUIDs (never real Addressables keys) and Mirror assetIds 0x42524900+ ("BRI").
         // Every player must use the same values: never renumber without bumping the mod version.
@@ -46,6 +48,7 @@ namespace BriarMod
         public const uint QTriggerAssetId = 0x42524905;
         public const uint QInstanceAssetId = 0x42524906;
         public const uint PassiveAssetId = 0x42524907;
+        public const uint WAssetId = 0x42524908;
 
         public static readonly Color MainColor = new Color(0.78f, 0.06f, 0.16f); // blood red
 
@@ -57,6 +60,7 @@ namespace BriarMod
         public static At_Briar_Attack AttackTriggerPrefab { get; private set; }
         public static St_Briar_Q QPrefab { get; private set; }
         public static St_Briar_P PassivePrefab { get; private set; }
+        public static St_Briar_W WPrefab { get; private set; }
         public static bool IsRegistered { get; private set; }
 
         private struct Entry { public string guid, name; public Type type; public uint assetId; public Object obj; }
@@ -88,7 +92,7 @@ namespace BriarMod
             if (IsRegistered) return;
             DewResourceDatabase db = DewResources.database;
 
-            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId, PassiveAssetId })
+            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId, PassiveAssetId, WAssetId })
             {
                 if (db.netObjectAssetIdToGuid.TryGetValue(id, out string taken) && !taken.StartsWith(GuidPrefix))
                     throw new InvalidOperationException($"Mirror assetId {id} already used by {taken}");
@@ -107,6 +111,7 @@ namespace BriarMod
             AttackTriggerPrefab = CreateBasicAttack();
             QPrefab = CreateQ();
             PassivePrefab = CreatePassive();
+            WPrefab = CreateW();
 
             HeroPrefab = CreateHero();
             Register(GuidPrefix + "hero.v1", HeroName, typeof(Hero_Briar), HeroPrefab.gameObject, HeroAssetId);
@@ -117,6 +122,9 @@ namespace BriarMod
             AddToTypeList("_allSkills", typeof(St_Briar_P));
             AddToTypeList("_allHeroSkills", typeof(St_Briar_P));
             if (!db.excludedFromPoolObjects.Contains(PName)) db.excludedFromPoolObjects.Add(PName);
+            AddToTypeList("_allSkills", typeof(St_Briar_W));
+            AddToTypeList("_allHeroSkills", typeof(St_Briar_W));
+            if (!db.excludedFromPoolObjects.Contains(WName)) db.excludedFromPoolObjects.Add(WName);
             if (!db.excludedFromPoolObjects.Contains(QName)) db.excludedFromPoolObjects.Add(QName);
             EnsureProfileEntries();
 
@@ -201,6 +209,42 @@ namespace BriarMod
             return st;
         }
 
+        // Movement slot "Blood Frenzy" (W): St_Briar_W, a clone of Vesper's Charge with 3 configs
+        // (0 = Blood Frenzy, 1 = Snack Attack recast, 2 = Snack pending). Nothing is spawned: BriarW does the work.
+        private static St_Briar_W CreateW()
+        {
+            St_Briar_W st = CloneAs<St_Briar_W>(DewResources.GetByShortTypeName<SkillTrigger>(SourceW), typeof(SkillTrigger), WAssetId);
+            st.rarity = Rarity.Character;
+            st.excludeFromPool = true;
+            MethodInfo clone = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo cd = typeof(TriggerConfig).GetField("_cooldownTime", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo mana = typeof(TriggerConfig).GetField("_manaCost", BindingFlags.Instance | BindingFlags.NonPublic);
+            TriggerConfig c0 = st.configs[0];
+            BriarLog.Info($"St_Briar_W from {SourceW}: castMethod={c0.castMethod.type}, range={c0.castMethod._range}, cooldown={c0.cooldownTime}s, " +
+                          $"spawns {c0.spawnedInstanceRef.typeName}, startAnim={c0.startAnim?.name}, endAnim={c0.endAnim?.name}");
+            c0.spawnedInstanceRef = default;
+            mana?.SetValue(c0, 0f);
+            Sprite icon = BriarModel.GetIcon("briarw");
+            if (icon != null) c0.triggerIcon = icon;
+            var configs = new List<TriggerConfig> { c0 };
+            for (int i = 1; i <= 2; i++)
+            {
+                TriggerConfig c = (TriggerConfig)clone.Invoke(c0, null);
+                c.castMethod = new CastMethodData { type = CastMethodType.None };
+                c.startAnim = null;
+                c.endAnim = null;
+                c.effectOnCast = null;
+                cd?.SetValue(c, 0f);
+                c.startCharges = 1;
+                Sprite icon2 = BriarModel.GetIcon("briarw2");
+                if (icon2 != null) c.triggerIcon = icon2;
+                configs.Add(c);
+            }
+            st.configs = configs.ToArray();
+            Register(GuidPrefix + "w.trigger.v1", st.name, typeof(St_Briar_W), st.gameObject, WAssetId);
+            return st;
+        }
+
         // Identity "Crimson Curse": St_Briar_P, a clone of Vesper's Resolve emptied of its effects
         // (no status effect = no +HP, no 4th-attack crit). The passive itself runs in BriarPassive.cs.
         private static St_Briar_P CreatePassive()
@@ -239,6 +283,8 @@ namespace BriarMod
             skill.loadoutQ = new[] { new AssetRef<SkillTrigger>(QPrefab) };
             // Identity: Crimson Curse replaces Vesper's Resolve / Mercy of El.
             skill.loadoutTrait = new[] { new AssetRef<SkillTrigger>(PassivePrefab) };
+            // Movement: Blood Frenzy (W) replaces Vesper's Charge (guide §9.1 option 1).
+            skill.loadoutMovement = new[] { new AssetRef<SkillTrigger>(WPrefab) };
             return hero;
         }
 
@@ -386,7 +432,7 @@ namespace BriarMod
             }
 
             // Hero skills: the lobby/loadout UI reads DewSave.profileMain.skills[<St_ type name>].
-            foreach (string skillName in new[] { QName, PName })
+            foreach (string skillName in new[] { QName, PName, WName })
             {
                 if (!p.skills.TryGetValue(skillName, out DewProfile.UnlockData s) || s == null)
                     p.skills[skillName] = s = new DewProfile.UnlockData();
@@ -433,6 +479,7 @@ namespace BriarMod
             if (!Dew.allHeroes.Any(t => t == typeof(Hero_Briar))) { missing.Add("Dew._allHeroes"); AddToAllHeroes(); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_Q))) { missing.Add("Dew._allSkills"); AddToTypeList("_allSkills", typeof(St_Briar_Q)); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_P))) { missing.Add("Dew._allSkills(P)"); AddToTypeList("_allSkills", typeof(St_Briar_P)); }
+            if (!TypeList("_allSkills").Contains(typeof(St_Briar_W))) { missing.Add("Dew._allSkills(W)"); AddToTypeList("_allSkills", typeof(St_Briar_W)); }
             DewProfile p = DewSave.profileMain;
             if (p != null && (!p.heroes.TryGetValue(HeroName, out DewProfile.UnlockData u) || u == null || u.status == UnlockStatus.Locked
                               || p.preferredGameSettings.Values.Any(s => s != null && (s.heroSelectedLoadoutIndex == null || !s.heroSelectedLoadoutIndex.ContainsKey(HeroName)))))
@@ -489,10 +536,11 @@ namespace BriarMod
                 }
                 ClearByTypeCache();
                 try { AllHeroesField().RemoveAll(t => t.Name == HeroName); } catch { }
-                try { TypeList("_allSkills").RemoveAll(t => t.Name == QName || t.Name == PName); } catch { }
-                try { TypeList("_allHeroSkills").RemoveAll(t => t.Name == QName || t.Name == PName); } catch { }
+                try { TypeList("_allSkills").RemoveAll(t => t.Name == QName || t.Name == PName || t.Name == WName); } catch { }
+                try { TypeList("_allHeroSkills").RemoveAll(t => t.Name == QName || t.Name == PName || t.Name == WName); } catch { }
                 db?.excludedFromPoolObjects.Remove(QName);
                 db?.excludedFromPoolObjects.Remove(PName);
+                db?.excludedFromPoolObjects.Remove(WName);
                 BriarTexts.RemoveSkillTexts();
             }
             catch (Exception e)
@@ -510,6 +558,7 @@ namespace BriarMod
             AttackTriggerPrefab = null;
             QPrefab = null;
             PassivePrefab = null;
+            WPrefab = null;
             if (IsRegistered) BriarLog.Info("Hero_Briar unregistered.");
             IsRegistered = false;
             // Profile entries are left alone: the game's own DewProfile.Validate drops unknown heroes.

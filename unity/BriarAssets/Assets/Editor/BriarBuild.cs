@@ -51,6 +51,8 @@ public static class BriarBuild
         ("Attack1_A", false), ("Attack2_A", false), ("Attack3_A", false), ("Crit_A", false), ("Crit_B", false),
         ("Spell1_mid", false), ("spell1_short", false), ("Spell2", false), ("Spell3_blast", false), ("spell3_scream", false),
         ("spell4_cast_in", false), ("Spell4_Transform", false), ("KnockUp", false), ("Taunt", false), ("Laugh_Loop", true),
+        // W Blood Frenzy: frenzied run (loop) and Snack Attack (recast).
+        ("Run_Frenzya", true), ("Spell2_Attack", false),
     };
 
     // Clips played one after the other in LoL, joined into one clip (BriarBuild.Concat). Name used by the mod.
@@ -60,6 +62,12 @@ public static class BriarBuild
         ("Attack2_AB", new[] { "Attack2_A", "Attack2_B" }),
         ("Attack3_AB", new[] { "Attack3_A", "Attack3_B" }),
         ("Spell1_MidExit", new[] { "Spell1_mid", "Spell1_Exit" }), // Q Head Rush: leap, then landing
+        // W frenzy attacks: strike + recovery. The letter does not give the order: checked in the glb that the
+        // end pose of the first part = start pose of the second (0.0 deg), same as Attack1_A -> Attack1_B.
+        ("Attack1_Frenzy", new[] { "Attack1_Frenzy_a", "Attack1_Frenzy_b" }),
+        ("Attack2_Frenzy", new[] { "Attack2_Frenzy_b", "Attack2_Frenzy_A" }),
+        ("Attack3_Frenzy", new[] { "Attack3_Frenzy_b", "Attack3_Frenzy_a" }),
+        ("Crit_Frenzy", new[] { "Crit_Frenzy_B", "Crit_Frenzy_A" }),
     };
 
     private static void BuildBriarModel()
