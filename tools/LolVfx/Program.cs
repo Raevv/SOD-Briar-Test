@@ -348,7 +348,20 @@ static class Program
                 }
                 LolValue uvo = Val(e, "birthUVOffset");
                 if (uvo?.Start != null) data.AppendLine($"  uvOffset: {V(uvo.Start)}");
-                LolValue uvs = Val(e, "particleUVScrollRate") ?? Val(e, "birthUvScrollRate"); // birth* = constant per particle
+                // scroll rate = particleUVScrollRate (over life) + birthUvScrollRate (constant per particle). The Briar
+                // frenzy trails scroll with the birth rate only (particle rate = 0): reading just the first left them frozen.
+                LolValue uvs = Val(e, "particleUVScrollRate");
+                LolValue uvb = Val(e, "birthUvScrollRate");
+                if (uvb?.Start != null && uvb.Start.Any(x => x != 0))
+                {
+                    if (uvs == null) uvs = uvb;
+                    else
+                    {
+                        float[] Add(float[] v) => v.Select((x, i) => x + (i < uvb.Start.Length ? uvb.Start[i] : 0)).ToArray();
+                        if (uvs.Constant != null) uvs.Constant = Add(uvs.Constant);
+                        for (int i = 0; i < uvs.Curve.Count; i++) uvs.Curve[i] = (uvs.Curve[i].t, Add(uvs.Curve[i].v));
+                    }
+                }
                 if (uvs != null)
                 {
                     if (uvs.HasCurve) data.AppendLine($"  uvScroll: {CurveText(uvs, v => v)}");

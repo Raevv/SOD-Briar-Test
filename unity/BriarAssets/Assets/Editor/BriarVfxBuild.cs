@@ -82,7 +82,7 @@ public static class BriarVfxBuild
 
     // Every key the generator understands. A key outside these lists is reported (warning) instead of being
     // silently ignored: add it here AND handle it in BuildEmitter (docs/VFX_GUIDE.md, "Étendre le générateur").
-    public static readonly HashSet<string> HeaderKeys = new HashSet<string> { "effect", "attach", "anims", "scale" };
+    public static readonly HashSet<string> HeaderKeys = new HashSet<string> { "effect", "attach", "anims", "scale", "speed" };
     public static readonly HashSet<string> EmitterKeys = new HashSet<string>
     {
         "shape", "texture", "blend", "order", "emitterDuration", "delay", "burst", "rate", "countRandom",
@@ -107,6 +107,7 @@ public static class BriarVfxBuild
             int start = Array.FindIndex(lines, l => l.Trim() == "```vfx");
             if (start < 0) return null;
             var s = new Sheet();
+            float speed = 1;
             Emitter cur = null;
             for (int i = start + 1; i < lines.Length && lines[i].Trim() != "```"; i++)
             {
@@ -128,8 +129,27 @@ public static class BriarVfxBuild
                 else if (k == "attach") s.attach = v;
                 else if (k == "anims") s.anims = v.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 else if (k == "scale") s.scale = F(v);
+                else if (k == "speed") speed = F(v);
             }
+            if (speed != 1) s.ApplySpeed(speed);
             return s.effect == null ? null : s;
+        }
+
+        // speed: k (header) = the whole effect plays k times faster, LoL proportions kept: times / k, rates and
+        // per-second speeds x k (curves are over the normalized particle life: unchanged). Absent key: nothing changes.
+        void ApplySpeed(float k)
+        {
+            string Num(float x) => x.ToString("0.####", CultureInfo.InvariantCulture);
+            string Vec(string v, float m) => string.Join(" ", Fs(v).Select(x => Num(x * m)));
+            foreach (Emitter e in emitters)
+            {
+                foreach (string key in new[] { "lifetime", "delay", "emitterDuration", "linger" })
+                    if (e.kv.TryGetValue(key, out string v) && F(v) > 0) e.kv[key] = Num(F(v) / k);
+                foreach (string key in new[] { "rate", "velocity", "spin", "drag" })
+                    if (e.kv.TryGetValue(key, out string v)) e.kv[key] = Vec(v, k);
+                if (e.kv.TryGetValue("uvScroll", out string uv))
+                    e.kv["uvScroll"] = string.Join(" | ", uv.Split('|').Select(p => p.Split('=')).Select(p => p[0].Trim() + "=" + Vec(p[1], k)));
+            }
         }
     }
 

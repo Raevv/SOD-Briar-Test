@@ -36,6 +36,8 @@ Durée totale estimée : **1 s**.
 |---|---|---|
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
 | 2026-12-13 | « il y a des trails au dessus du personnage au lieu de l'endroit de l'impact » | maillage LoL modélisé plus haut que les traînées d'auto-attaque : émetteurs abaissés (`offset` Y) pour centrer l'arc vers 1,2 m |
+| 2026-12-13 | (même retour) traînée figée | défilement LoL manquant : `birthUvScrollRate` (0, 1,4) n'était pas lu par LolVfx, corrigé |
+| 2026-12-13 | « les animations sont trop longues, les trails restent longtemps après le reste ; même vitesse que les auto-attaques de base » | `speed: 3` (nouvelle clé du générateur) : vie 1 s → 0,33 s, retards et défilement à l'échelle |
 
 ## Données (lues par le générateur Unity)
 
@@ -44,6 +46,7 @@ effect: Briar_Base_BA_Frenzy_Trail_01
 attach: caster
 anims: Attack1_Frenzy
 scale: 1.25
+speed: 3                       # effet joué 3× plus vite (vie 1 s -> 0,33 s, comme les traînées d’auto-attaque : 0,3 s)
 
 emitter: Mid
   shape: mesh briar_base_frenzy_trail_atk1
@@ -59,7 +62,7 @@ emitter: Mid
   facing: local
   rotation: 0 -180 0
   uvOffset: 0 -1
-  uvScroll: 0=0 0
+  uvScroll: 0=0 1.4  # LoL birthUvScrollRate
   doubleSided: true
   offset: 0 -0.5 0  # abaissé (revue Unity 2026-12-13)
 
@@ -77,7 +80,7 @@ emitter: GlowLead
   facing: local
   rotation: 0 -180 0
   uvOffset: 0 -1
-  uvScroll: 0=0 0
+  uvScroll: 0=0 1.4  # LoL birthUvScrollRate
   doubleSided: true
   textureMult: common_color-hold
   offset: 0 -0.5 0  # abaissé (revue Unity 2026-12-13)
@@ -96,7 +99,7 @@ emitter: Dark
   facing: local
   rotation: 0 -180 0
   uvOffset: 0 -1
-  uvScroll: 0=0 0
+  uvScroll: 0=0 1.4  # LoL birthUvScrollRate
   doubleSided: true
   offset: 0 -0.5 0  # abaissé (revue Unity 2026-12-13)
 
@@ -115,7 +118,7 @@ emitter: Mid1
   facing: local
   rotation: 0 -180 0
   uvOffset: 0 -1.1
-  uvScroll: 0=0 0
+  uvScroll: 0=0 1.3  # LoL birthUvScrollRate
   uvScale: 2 0.7
   doubleSided: true
   textureMult: briar_base_e_mouth_charge_alpha6b

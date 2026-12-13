@@ -38,6 +38,7 @@ Durée totale estimée : **0.5 s**.
 |---|---|---|
 | 2026-12-13 | Version initiale (valeurs LoL converties) | — |
 | 2026-12-13 | « la trail entre les deux personnages est affichée constamment, sans être animée » | effet persistant voulu (lueur des dagues) ; dans la scène, il flottait à côté de la main : il est maintenant posé sur le vrai os du modèle, dagues de frénésie affichées |
+| 2026-12-13 | « toujours la trail immobile » | maillages tournés de 180° (la correction de lacet des effets posés sur le personnage ne vaut pas pour un os) ; reste persistant par nature |
 
 ## Données (lues par le générateur Unity)
 
@@ -58,6 +59,7 @@ emitter: Core
   size: -1 -1 1
   color: 1 1 1 1
   facing: local
+  rotation: 0 180 0  # sur un os : annule la correction de lacet des maillages posés sur le personnage (MeshYawFix)
   offset: -0.2 0 0  # Legacy emitOffset -20 0 0
   uvOffset: 0 -0.1
   uvScroll: 0=1.7 0
@@ -92,6 +94,7 @@ emitter: Mid
   size: -1 -1 1
   color: 0.8588 0.8588 0.8588 1
   facing: local
+  rotation: 0 180 0  # sur un os : annule la correction de lacet des maillages posés sur le personnage (MeshYawFix)
   offset: -0.2 0 0  # Legacy emitOffset -20 0 0
   uvScroll: 0=1.5 0
   uvScale: 0.7 0.8
@@ -108,6 +111,7 @@ emitter: BG
   size: -1 -1 1
   color: 0.2057 0.2057 0.2057 1
   facing: local
+  rotation: 0 180 0  # sur un os : annule la correction de lacet des maillages posés sur le personnage (MeshYawFix)
   offset: -0.2 0 0  # Legacy emitOffset -20 0 0
   uvScroll: 0=1.5 0
   uvScale: 0.7 0.6
@@ -124,6 +128,7 @@ emitter: Additive
   size: -1 -1 1
   color: 1 1 1 0.63
   facing: local
+  rotation: 0 180 0  # sur un os : annule la correction de lacet des maillages posés sur le personnage (MeshYawFix)
   offset: -0.2 0 0  # Legacy emitOffset -20 0 0
   uvOffset: 0 -0.1
   uvScroll: 0=1.7 0
