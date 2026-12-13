@@ -20,13 +20,14 @@ Noms : chaînes `Play_*`/`Stop_*` de `assets-source/briar/data/characters/briar/
 
 ## W Blood Frenzy (utilisés par le mod)
 
-Joués ensemble au lancement du W, avec le VFX `Briar_Base_W_Frenzy_Activate` (envoyé par l'hôte à tous) : `BriarSfx.FxSounds`.
+Bond : avec le VFX de lancement `Briar_Base_W_Frenzy_Activate` (envoyé par l'hôte à tous, `BriarSfx.FxSounds`), seul son si aucune cible n'est à portée après le bond. Début et fin de la frénésie : changement d'état du W vu par `BriarW.ClientTick` sur chaque machine (`BriarSfx.OnFrenzyChange`).
 
-| Groupe | Event | Ce que c'est |
+| Groupe | Event | Moment |
 |---|---|---|
-| `w_cast` | `Play_sfx_Briar_BriarW_OnCast` (1578586691) | lancement |
-| `w_frenzy_chains` | `Play_sfx_Briar_BriarWFrenzyBuff_OnBuffCast` (2678697167) | chaînes qui se brisent |
-| `w_cast_jump` | `Play_sfx_Briar_BriarW_cast_foley_jump` (2077188739) | petit bond |
+| `w_cast_jump` | `Play_sfx_Briar_BriarW_cast_foley_jump` (2077188739) | lancement (petit bond) |
+| `w_cast` | `Play_sfx_Briar_BriarW_OnCast` (1578586691) | début de la frénésie |
+| `w_frenzy_chains` | `Play_sfx_Briar_BriarWFrenzyBuff_OnBuffCast` (2678697167) | début de la frénésie (chaînes qui se brisent) |
+| `w_frenzy_end` | `Play_sfx_Briar_BriarWFrenzyStateBuff_OnBuffDeactivate` (902903921) | fin de la frénésie |
 
 ## Table complète
 

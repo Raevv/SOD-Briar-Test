@@ -175,11 +175,24 @@ namespace BriarMod
         private static int _castLogs;
 
         // Sounds played with an effect sent by the host to everyone (BriarWVfx.Play runs on the host and on every client).
-        // W Blood Frenzy cast: LoL's OnCast + chains breaking (FrenzyBuff_OnBuffCast) + the little leap, together.
+        // W Blood Frenzy cast: the little leap only (with no enemy in range after it, the frenzy does not start).
         public static readonly Dictionary<string, string[]> FxSounds = new Dictionary<string, string[]>
         {
-            { BriarWVfx.Cast, new[] { "w_cast", "w_frenzy_chains", "w_cast_jump" } },
+            { BriarWVfx.Cast, new[] { "w_cast_jump" } },
         };
+
+        // W Blood Frenzy: when Briar turns frenzied (synced W state, seen by BriarW.ClientTick on every machine):
+        // LoL's OnCast + chains breaking (FrenzyBuff_OnBuffCast) together; when it ends: FrenzyStateBuff_OnBuffDeactivate.
+        public static readonly string[] FrenzyStart = { "w_cast", "w_frenzy_chains" };
+        public static readonly string[] FrenzyEnd = { "w_frenzy_end" };
+
+        public static void OnFrenzyChange(Hero hero, bool frenzied)
+        {
+            if (hero == null || Groups.Count == 0) return;
+            string[] groups = frenzied ? FrenzyStart : FrenzyEnd;
+            foreach (string g in groups) PlayOn(hero, g);
+            if (_fxLogs++ < 12) BriarLog.Info($"SFX {string.Join(" + ", groups)} (frenzy {(frenzied ? "start" : "end")})");
+        }
 
         public static void OnFx(string effect, Entity parent)
         {

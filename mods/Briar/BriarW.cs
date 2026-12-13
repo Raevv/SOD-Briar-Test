@@ -378,7 +378,9 @@ namespace BriarMod
                 EntityAnimation anim = hero.Animation;
                 if (anim == null || !BriarAnimations.IsBriarAnimator(anim)) continue;
                 bool frenzied = IsFrenzied(hero);
-                if (RunState.TryGetValue(anim, out bool was) && was == frenzied) continue;
+                bool known = RunState.TryGetValue(anim, out bool was);
+                if (known && was == frenzied) continue;
+                if (known || frenzied) BriarSfx.OnFrenzyChange(hero, frenzied); // chains when it starts, its end sound (every machine)
                 AnimationClip clip = BriarModel.Clip(frenzied ? "Run_Frenzya" : "Run_Base");
                 if (clip != null) foreach (var t in RunTypes) anim.ReplaceAnimationLocal(t, clip);
                 // Frenzy head and daggers (LoL swaps these submeshes while frenzied).

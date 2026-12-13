@@ -27,10 +27,12 @@ attack_hit_layerE_var1|1567502092/751104609/181046112.wav
 attack_hit_layerE_var2|1567502092/751104609/231841782.wav
 attack_hit_layerE_var3|1567502092/751104609/309960044.wav
 attack_hit_layerE_var4|1567502092/751104609/34203792.wav
-# W Blood Frenzy, au lancement (validé à l'écoute 2026-12-13) : les 3 joués ensemble
+# W Blood Frenzy (validé à l'écoute 2026-12-13) : w_cast + w_frenzy_chains quand la frénésie démarre, w_cast_jump au lancement (seul s'il n'y a pas de cible)
 # Play_sfx_Briar_BriarW_OnCast
 w_cast_var1|1578586691/931275663/1068437254.wav
 # Play_sfx_Briar_BriarWFrenzyBuff_OnBuffCast : chaînes qui se brisent
 w_frenzy_chains_var1|2678697167/174014476/695965516.wav
 # Play_sfx_Briar_BriarW_cast_foley_jump : petit bond
 w_cast_jump_var1|2077188739/502616432/278118987.wav
+# Play_sfx_Briar_BriarWFrenzyStateBuff_OnBuffDeactivate : fin de la frénésie
+w_frenzy_end_var1|902903921/253498600/91671801.wav
