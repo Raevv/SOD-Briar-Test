@@ -8,6 +8,7 @@
 // so hit area, timing, animations and VFX are Vesper's for now. Only the damage tuning and logging are ours.
 
 using BriarMod;
+using UnityEngine;
 
 public class At_Briar_Attack : AttackTrigger
 {
@@ -32,7 +33,13 @@ public class Ai_Briar_Attack : MeleeAttackInstance
     // Runs on the server only (MeleeAttackInstance.OnCreate returns early on clients).
     public override void OnHit(Entity entity, bool isMain)
     {
-        base.OnHit(entity, isMain); // W Blood Frenzy hooks every hero's attacks in Actor.DoBasicAttackHit (BriarW.cs)
+        // W Blood Frenzy: a frenzied main hit plays the frenzy impact of the animation (extra hit slot, BriarVfx.AddFrenzyHitSlots)
+        // instead of the normal one; base.OnHit plays fxHitMain, so it is swapped for this hit only.
+        GameObject normal = fxHitMain;
+        GameObject frenzy = isMain && BriarW.IsFrenzied(info.caster) ? BriarVfx.FrenzyHitSlot(this, BriarVfx.LastClipOf(info.caster)) : null;
+        if (frenzy != null) fxHitMain = frenzy;
+        try { base.OnHit(entity, isMain); } // W Blood Frenzy hooks every hero's attacks in Actor.DoBasicAttackHit (BriarW.cs)
+        finally { fxHitMain = normal; }
         _hits++;
         if (_hits <= 5 || _hits % 25 == 0)
         {

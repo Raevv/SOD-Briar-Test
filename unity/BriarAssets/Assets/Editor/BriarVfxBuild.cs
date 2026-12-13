@@ -29,6 +29,8 @@ public static class BriarVfxBuild
     // LoL mesh particles (swipes) are modelled facing +Z like the converted model, but LoL rotates them by
     // birthRotation Y = -180: in Unity that puts them behind Briar. Verified on the preview captures (2026-12-13).
     const float MeshYawFix = 180f;
+    // Life given to LoL "endless" particles (lifetime -1): the mod stops and destroys the effect itself.
+    public const float PersistentLife = 3600f;
 
     static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", ".."));
     static string SheetDir => Path.Combine(RepoRoot, "docs", "vfx");
@@ -80,7 +82,7 @@ public static class BriarVfxBuild
 
     // Every key the generator understands. A key outside these lists is reported (warning) instead of being
     // silently ignored: add it here AND handle it in BuildEmitter (docs/VFX_GUIDE.md, "Étendre le générateur").
-    public static readonly HashSet<string> HeaderKeys = new HashSet<string> { "effect", "attach", "anims", "scale" };
+    public static readonly HashSet<string> HeaderKeys = new HashSet<string> { "effect", "attach", "anims", "scale", "speed" };
     public static readonly HashSet<string> EmitterKeys = new HashSet<string>
     {
         "shape", "texture", "blend", "order", "emitterDuration", "delay", "burst", "rate", "countRandom",
@@ -105,6 +107,7 @@ public static class BriarVfxBuild
             int start = Array.FindIndex(lines, l => l.Trim() == "```vfx");
             if (start < 0) return null;
             var s = new Sheet();
+            float speed = 1;
             Emitter cur = null;
             for (int i = start + 1; i < lines.Length && lines[i].Trim() != "```"; i++)
             {
@@ -126,8 +129,27 @@ public static class BriarVfxBuild
                 else if (k == "attach") s.attach = v;
                 else if (k == "anims") s.anims = v.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 else if (k == "scale") s.scale = F(v);
+                else if (k == "speed") speed = F(v);
             }
+            if (speed != 1) s.ApplySpeed(speed);
             return s.effect == null ? null : s;
+        }
+
+        // speed: k (header) = the whole effect plays k times faster, LoL proportions kept: times / k, rates and
+        // per-second speeds x k (curves are over the normalized particle life: unchanged). Absent key: nothing changes.
+        void ApplySpeed(float k)
+        {
+            string Num(float x) => x.ToString("0.####", CultureInfo.InvariantCulture);
+            string Vec(string v, float m) => string.Join(" ", Fs(v).Select(x => Num(x * m)));
+            foreach (Emitter e in emitters)
+            {
+                foreach (string key in new[] { "lifetime", "delay", "emitterDuration", "linger" })
+                    if (e.kv.TryGetValue(key, out string v) && F(v) > 0) e.kv[key] = Num(F(v) / k);
+                foreach (string key in new[] { "rate", "velocity", "spin", "drag" })
+                    if (e.kv.TryGetValue(key, out string v)) e.kv[key] = Vec(v, k);
+                if (e.kv.TryGetValue("uvScroll", out string uv))
+                    e.kv["uvScroll"] = string.Join(" | ", uv.Split('|').Select(p => p.Split('=')).Select(p => p[0].Trim() + "=" + Vec(p[1], k)));
+            }
         }
     }
 
@@ -194,13 +216,17 @@ public static class BriarVfxBuild
         bool isMesh = shape.StartsWith("mesh ");
         string facing = e.Get("facing", "camera");
         float life = F(e.Get("lifetime", "1"));
+        // LoL particleLifetime -1 = the particle lives as long as its emitter (emitterDuration); with no emitter
+        // duration, until the effect is stopped by code (persistent FX). In-game check 2026-12-13 (frenzy daggers).
+        if (life < 0) life = e.Has("emitterDuration") && F(e.Get("emitterDuration")) > 0 ? F(e.Get("emitterDuration")) : PersistentLife;
         var lifeR = Ranges(e.Get("lifetimeRandom"));
         float maxLife = life * (lifeR.TryGetValue("", out var lr) ? lr.max : 1);
 
         // --- main
         var main = ps.main;
         main.duration = Mathf.Max(F(e.Get("emitterDuration", "0")), maxLife, 0.05f);
-        main.loop = false;
+        // persistent sheet (an emitter with lifetime -1): the emitters that spawn over time keep spawning until stopped
+        main.loop = e.Has("rate") && s.emitters.Any(x => F(x.Get("lifetime", "1")) < 0 && !x.Has("emitterDuration"));
         main.playOnAwake = true;
         main.startDelay = F(e.Get("delay", "0"));   // LoL emitter delay (seconds after the effect starts)
         main.startLifetime = lifeR.TryGetValue("", out var lr2) ? new ParticleSystem.MinMaxCurve(life * lr2.min, life * lr2.max) : new ParticleSystem.MinMaxCurve(life);
@@ -289,6 +315,14 @@ public static class BriarVfxBuild
             vol.x = Rand(-vel[0], velR.TryGetValue("x", out var vx) ? vx : ((float, float)?)null);
             vol.y = Rand(vel[1], velR.TryGetValue("y", out var vy) ? vy : ((float, float)?)null);
             vol.z = Rand(vel[2], velR.TryGetValue("z", out var vz) ? vz : ((float, float)?)null);
+            // Unity needs the 3 axes in the same mode ("Particle Velocity curves must all be in the same mode", logged
+            // every frame, the module ignored): with a random axis, the constant ones become a two-constant range (min = max).
+            if (vol.x.mode != vol.y.mode || vol.y.mode != vol.z.mode)
+            {
+                ParticleSystem.MinMaxCurve Two(ParticleSystem.MinMaxCurve c) =>
+                    c.mode == ParticleSystemCurveMode.Constant ? new ParticleSystem.MinMaxCurve(c.constant, c.constant) : c;
+                vol.x = Two(vol.x); vol.y = Two(vol.y); vol.z = Two(vol.z);
+            }
         }
         if (e.Has("offset"))
         {
@@ -590,6 +624,38 @@ public static class BriarVfxBuild
                     inst.transform.localPosition = new Vector3(0, 0.9f, 0);
                     inst.transform.localRotation = Quaternion.Euler(0, 180, 0);
                 }
+                else if (s.attach == "targetGround")
+                {
+                    // ground FX (zone): at the target's feet, facing Briar
+                    inst.transform.SetParent(target, false);
+                    inst.transform.localRotation = Quaternion.Euler(0, 180, 0);
+                }
+                else if (s.attach.StartsWith("bone "))
+                {
+                    // "bone <Name>": in game, on that bone of Briar's model; the preview mannequin has no bones,
+                    // so the effect sits where her hands are (R_ = her right = +X here, L_ = -X; others: chest)
+                    string bone = s.attach.Substring(5);
+                    Transform b = station.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == bone);
+                    if (b != null)
+                    {
+                        // the preview model is Briar's real model: put the FX on the real bone, world scale kept,
+                        // and show her frenzy look (HeadFrenzy + FrenzyDaggers, as BriarW.ClientTick does in game)
+                        Vector3 world = inst.transform.localScale;
+                        inst.transform.SetParent(b, false);
+                        Vector3 ls = b.lossyScale;
+                        inst.transform.localScale = new Vector3(world.x / ls.x, world.y / ls.y, world.z / ls.z);
+                        foreach (Transform t in station.GetComponentsInChildren<Transform>(true))
+                            if (t.name == "FrenzyDaggers" || t.name == "HeadFrenzy") t.gameObject.SetActive(true);
+                            else if (t.name == "HeadBase") t.gameObject.SetActive(false);
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[BriarVfx] bone '{bone}' not found on the preview model: placed by hand");
+                        float side = bone.StartsWith("R_") ? 1 : bone.StartsWith("L_") ? -1 : 0;
+                        inst.transform.SetParent(station, false);
+                        inst.transform.localPosition = side != 0 ? new Vector3(0.3f * side, 0.95f, 0.25f) : new Vector3(0, 1.1f, 0);
+                    }
+                }
                 else inst.transform.SetParent(station, false);
                 fx.Add(inst);
                 parts.Add(s.effect.Replace("Briar_Base_", ""));
@@ -707,7 +773,7 @@ public static class BriarVfxBuild
             foreach (GameObject other in p.effects) other.SetActive(mine.Contains(other));
             // The 4 capture times fit a 0.5 s effect (attacks); longer effects (spells) are spread over their duration.
             var systems = mine.SelectMany(f => f.GetComponentsInChildren<ParticleSystem>(true)).ToList();
-            float duration = systems.Select(ps => ps.main.startDelay.constantMax + ps.main.startLifetime.constantMax).DefaultIfEmpty(0.5f).Max();
+            float duration = systems.Where(ps => ps.main.startLifetime.constantMax < PersistentLife).Select(ps => ps.main.startDelay.constantMax + ps.main.startLifetime.constantMax).DefaultIfEmpty(0.5f).Max();
             float stretch = Mathf.Max(1f, duration / 0.5f);
             float[] shots = times.Select(t => t * stretch).ToArray();
             var strip = new Texture2D(960 * times.Length / 2, 540 / 2 * 1, TextureFormat.RGB24, false);

@@ -276,6 +276,14 @@ Modèle réel (auto-attaques) :
 - **Traînée** (`Ai_Briar_Attack.OnCreate` → `BriarVfx.PlayAttack`) : `Play(traînée, Briar)` en local sur chaque machine ; la variante dépend du dernier clip joué par l'animateur de Briar (patch de `EntityAnimation.UserCode_RpcPlayAbilityAnimation…`, qui tourne partout). Sans cible, l'impact est joué en local 1,2 m devant.
 - **Pour un sort** (ex. Q `Ai_Briar_Q`, clone de Chomp) : effets sur Briar au lancement → `Play` dans `Ai_Briar_Q.OnCreate` (avant le `if (!isServer) return;`) ; effet sur la cible à l'impact → `AddNetworkedEffect(ai.chompHitEffect, "Briar_Base_Q_Tar", true)` + `StripVisuals(ai.chompHitEffect)` dans `BriarRegistry.CreateQ` (le code serveur appelle déjà `FxPlayNetworked(chompHitEffect, target)`).
 
+Modèle réel (W Blood Frenzy, 2026-12-13, `mods/Briar/BriarWVfx.cs`) : sort sans `AbilityInstance` ni emplacement d'effet utilisable.
+- **Événements serveur** (lancement, zone, ennemis touchés, Snack Attack) : `BriarWVfx.Broadcast` joue l'effet chez l'hôte et l'envoie aux clients par `BriarFxMessage` (`NetworkMessage` maison, `Writer`/`Reader` enregistrés à la main comme `BriarNet` ; gestionnaire réenregistré à chaque nouvelle connexion). Message = nom de l'effet + `netId` de l'entité à suivre (0 = reste dans le monde) + position + rotation calculées par le serveur.
+- **Impact différent selon l'état** : emplacements supplémentaires dans le prefab de l'attaque (`BriarVfx.AddFrenzyHitSlots` : copie de `fxHitMain`, son gardé, notre impact normal retiré) ; le serveur échange `fxHitMain` le temps d'un coup (`Ai_Briar_Attack.OnHit`). Le jeu retrouve l'emplacement par le hachage de son chemin (`DewEffect.GetPathId`) : noms uniques obligatoires.
+- **État synchronisé** (frénésie = `currentConfigIndex`, SyncVar du jeu) : pas de réseau, chaque machine joue l'effet quand l'état change (`BriarW.ClientTick` → apparition des dagues).
+- **Effet sur un os** (`attach: bone R_Hand`) : `Play(effet, os.position, os.rotation, os)` puis échelle divisée par `os.lossyScale`. Sur un os, la correction de lacet des maillages (`MeshYawFix`) ne vaut pas : `rotation: 0 180 0` dans la fiche.
+- **Vitesse d'attaque** : traînées de frénésie jouées à `main.simulationSpeed = attackSpeedMultiplier` (`BriarVfx.SetSpeed`) ; le défilement d'UV suit (il lit `ps.time`).
+- **Clip réellement joué** : `BriarAnimations.ConvertedFor(anim, clip)` (dernière conversion de l'animateur, avec la variante de frénésie). Reconvertir le clip sans l'animateur redonne le clip normal.
+
 ### 8.3 Commandes console (touche `, Developer Mode)
 | Commande | Effet |
 |---|---|
@@ -340,7 +348,14 @@ Traductions fréquentes : taille → `scale` (tout l'effet) ou `size` (un émett
 | Le bundle refuse de se charger après rechargement du mod | même bundle déjà chargé par l'ancienne copie du mod | `BriarVfx.Load` libère d'abord l'ancienne copie |
 | Émetteur LoL « 1 particule/s » jamais visible | Unity émet la 1re particule au bout de 1/rate s, souvent après la fin de l'effet | `burst: 1` (Flash `Beam`) |
 | Carré noir opaque | texture sur fond noir sans `blendMode` LoL (0 → `alpha`) | `blend: additive` (Flash `FlareCore`) |
-| Particules toutes au même point | `spawn: VfxShapeLegacy` (forme Legacy) non gérée par le générateur | traduire à la main (§4) |
+| Particules toutes au même point | `spawn: VfxShapeLegacy` (forme Legacy) non gérée par le générateur | LolVfx ajoute `emitOffset` à `offset` (2026-12-13) ; `VfxShapeBox` → sphère approchée |
+| Traînée figée (texture immobile) alors que LoL l'anime | LoL fait défiler avec `birthUvScrollRate`, LolVfx ne lisait que `particleUVScrollRate` | LolVfx additionne les deux (2026-12-13) |
+| Effet « permanent » qui ne devrait durer qu'un coup | `particleLifetime -1` (LoL) = la particule vit autant que son **émetteur**, pas indéfiniment | le générateur prend `emitterDuration` ; permanent seulement sans durée d'émetteur |
+| Effets 1 à 2 m trop haut | `emitOffset` des formes Legacy (souvent 100-200 = 1-2 m) + maillages modélisés plus haut (traînées de frénésie) | `offset` Y abaissé dans la fiche, à juger sur la capture |
+| `Particle Velocity curves must all be in the same mode` des milliers de fois dans `Player.log` | aléa de vitesse sur un seul axe (`velocityRandom: x=…`) : modes différents entre X/Y/Z | le générateur met les 3 axes en « deux constantes » (2026-12-13) |
+| Traînée qui finit après l'animation (attaques accélérées) | effet à vitesse fixe, animation accélérée par la vitesse d'attaque | `speed: N` dans la fiche et/ou `BriarVfx.SetSpeed` en jeu |
+| Héros absent du lobby après ajout d'emplacements d'effet | `GetComponentsInChildren` puis `DestroyImmediate` : on lisait un enfant déjà détruit → exception → enregistrement annulé | ne parcourir que les enfants directs, à l'envers |
+| `spawn: 0xee39916f` dans un premier jet | forme Legacy sans nom (hachage) | LolVfx la traite comme `VfxShapeLegacy` : `emitOffset` ajouté à `offset` |
 
 ---
 

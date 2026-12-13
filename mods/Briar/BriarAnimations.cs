@@ -18,6 +18,10 @@ namespace BriarMod
         // crit = Crit_Frenzy, Snack Attack = Spell2_Attack. Mode from St_Briar_W.currentConfigIndex (synced).
         private static readonly string[] FrenzyAttackClips = { "Attack1_Frenzy", "Attack2_Frenzy", "Attack3_Frenzy" };
         private static readonly Dictionary<EntityAnimation, int> _frenzyCounter = new Dictionary<EntityAnimation, int>();
+        // Last conversion per animator (with its frenzy mode and variant), so the VFX know the clip really played.
+        private static readonly Dictionary<EntityAnimation, (DewAnimationClip src, DewAnimationClip dst)> _last = new Dictionary<EntityAnimation, (DewAnimationClip, DewAnimationClip)>();
+        public static DewAnimationClip ConvertedFor(EntityAnimation anim, DewAnimationClip src) =>
+            anim != null && _last.TryGetValue(anim, out var l) && l.dst != null ? l.dst : Convert(src); // same RPC call, just converted (the game may swap src first)
         // LoL attack = A (strike) + B (recovery), joined at build time (BriarBuild.Concat).
         private static readonly string[] AttackClips = { "Attack1_AB", "Attack2_AB", "Attack3_AB" };
 
@@ -47,7 +51,7 @@ namespace BriarMod
                 variant = c % FrenzyAttackClips.Length;
                 _frenzyCounter[anim] = c + 1;
             }
-            if (_converted.TryGetValue((src, mode, variant), out DewAnimationClip done) && done != null) return done;
+            if (_converted.TryGetValue((src, mode, variant), out DewAnimationClip done) && done != null) { if (anim != null) _last[anim] = (src, done); return done; }
 
             DewAnimationClip dst = ScriptableObject.CreateInstance<DewAnimationClip>();
             dst.name = src.name + " (Briar)";
@@ -72,6 +76,7 @@ namespace BriarMod
                 };
             }
             _converted[(src, mode, variant)] = dst;
+            if (anim != null) _last[anim] = (src, dst);
             BriarLog.Info($"Ability animation '{src.name}'{(mode == 0 ? "" : mode == 1 ? " [frenzy " + variant + "]" : " [snack]")} ({src.entries.Length} entries, {src.entries[0]?.duration:0.00}s) -> Briar: {string.Join(", ", picked)} (played over {dst.entries[0].duration:0.00}s)");
             return dst;
         }
@@ -103,6 +108,7 @@ namespace BriarMod
             foreach (DewAnimationClip c in _converted.Values) if (c != null) Object.Destroy(c);
             _converted.Clear();
             _frenzyCounter.Clear();
+            _last.Clear();
         }
     }
 

@@ -37,6 +37,16 @@ namespace BriarMod
             ("Crit", "Briar_Base_BA_Swipe_Crit_01", "Briar_Base_Crit_Attack_Hit_01"),
         };
 
+        // W Blood Frenzy: FX per frenzied attack animation (BriarAnimations: Attack1/2/3_Frenzy in turn, crit = Crit_Frenzy).
+        public static readonly (string anim, string trail, string impact)[] FrenzyFx =
+        {
+            ("Attack1_Frenzy", "Briar_Base_BA_Frenzy_Trail_01", "Briar_Base_BA_Frenzy_Tar_01"),
+            ("Attack2_Frenzy", "Briar_Base_BA_Frenzy_Trail_02", "Briar_Base_BA_Frenzy_Tar_02"),
+            ("Attack3_Frenzy", "Briar_Base_BA_Frenzy_Trail_03", "Briar_Base_BA_Frenzy_Tar_03"),
+            ("Crit_Frenzy", "Briar_Base_BA_Frenzy_Trail_Crit_01", "Briar_Base_BA_Frenzy_Tar_Crit_01"),
+        };
+        public static int FrenzyIndex(string clip) => System.Array.FindIndex(FrenzyFx, f => f.anim == clip);
+
         private static AssetBundle _bundle;
         private static readonly Dictionary<string, GameObject> Prefabs = new Dictionary<string, GameObject>();
         private static readonly Dictionary<string, UvData> Uv = new Dictionary<string, UvData>(); // "prefab/emitter"
@@ -267,6 +277,39 @@ namespace BriarMod
         // Last ability clip played by each Briar animator (recorded by the patch below, on every machine).
         private static readonly Dictionary<EntityAnimation, string> LastClip = new Dictionary<EntityAnimation, string>();
         public static void RecordClip(EntityAnimation anim, string clip) { if (anim != null) LastClip[anim] = clip; }
+        public static string LastClipOf(Entity e) => e != null && e.Animation != null && LastClip.TryGetValue(e.Animation, out string c) ? c : null;
+
+        // ---------------------------------------------------------------- frenzied impacts (registration time)
+        // One extra hit slot per frenzy impact, next to fxHitMain in the attack prefab: a copy of it (Vesper's sound and
+        // shake kept, our normal impact removed) holding the frenzy impact. The server plays the slot that matches the
+        // animation (Ai_Briar_Attack.OnHit): networked by the game like fxHitMain (DewEffect finds it by its path).
+        public static void AddFrenzyHitSlots(MeleeAttackInstance inst)
+        {
+            if (inst == null || inst.fxHitMain == null) return;
+            foreach (var fx in FrenzyFx)
+            {
+                GameObject slot = Object.Instantiate(inst.fxHitMain, inst.fxHitMain.transform.parent, false);
+                slot.name = "Hit_" + fx.impact;
+                // our normal impact is a direct child (AddNetworkedEffect); destroying it also destroys its own children,
+                // so only direct children are visited (a deep list kept destroyed objects: registration failed, 2026-12-13)
+                for (int c = slot.transform.childCount - 1; c >= 0; c--)
+                {
+                    Transform child = slot.transform.GetChild(c);
+                    if (child.name.StartsWith("Briar_Base_")) Object.DestroyImmediate(child.gameObject);
+                }
+                AddNetworkedEffect(slot, fx.impact, attachToEntity: true);
+            }
+            BriarLog.Info($"VFX: {inst.name}: {FrenzyFx.Length} frenzy hit slots added");
+        }
+
+        // The frenzy hit slot of 'inst' for the animation 'clip' (null: not a frenzy animation, or slot missing).
+        public static GameObject FrenzyHitSlot(MeleeAttackInstance inst, string clip)
+        {
+            int i = FrenzyIndex(clip);
+            if (i < 0 || inst == null || inst.fxHitMain == null) return null;
+            Transform t = inst.fxHitMain.transform.parent.Find("Hit_" + FrenzyFx[i].impact);
+            return t != null ? t.gameObject : null;
+        }
 
         // Trail for the animation just played; with no target, also the impact 1.2 m in front at chest height
         // (with a target, the server plays the impact on it through fxHitMain/fxHitSub).
@@ -275,19 +318,34 @@ namespace BriarMod
             if (caster == null || Prefabs.Count == 0) return;
             string clip = caster.Animation != null && LastClip.TryGetValue(caster.Animation, out string c) ? c : null;
             int index = crit ? 2 : clip == "Attack2_AB" ? 1 : 0;
+            var fx = AttackFx[index];
+            int fi = FrenzyIndex(clip); // W Blood Frenzy: the frenzied animations have their own trail and impact
+            if (fi >= 0) { fx = FrenzyFx[fi]; BriarWVfx.PlayDaggers(caster); }
             Transform t = caster.transform;
-            Spawn(AttackFx[index].trail, t.position, t.rotation, t);
+            GameObject trailGo = Spawn(fx.trail, t.position, t.rotation, t);
+            // frenzied attacks are sped up (W attack speed): the trail follows, delays included (in-game test 2026-12-13:
+            // trails started late and ended after the animation)
+            float speed = fi >= 0 ? SetSpeed(trailGo, caster) : 1f;
             if (target == null)
             {
                 Vector3 fwd = attackRotation * Vector3.forward;
                 fwd.y = 0;
                 if (fwd.sqrMagnitude < 0.01f) fwd = t.forward;
                 fwd.Normalize();
-                Spawn(AttackFx[index].impact, t.position + fwd * 1.2f + Vector3.up * 0.9f, Quaternion.LookRotation(-fwd), null);
+                Spawn(fx.impact, t.position + fwd * 1.2f + Vector3.up * 0.9f, Quaternion.LookRotation(-fwd), null);
             }
-            if (_trailLogs++ < 6) BriarLog.Info($"VFX attack {AttackFx[index].anim}: trail {AttackFx[index].trail}, impact {(target == null ? "in front (no target)" : "on target")} (last clip {clip ?? "?"}, crit={crit})");
+            if (fi >= 0 ? _frenzyLogs++ < 8 : _trailLogs++ < 6) BriarLog.Info($"VFX attack {fx.anim}: trail {fx.trail}, impact {(target == null ? "in front (no target)" : "on target")} (last clip {clip ?? "?"}, crit={crit}, speed x{speed:0.00})");
         }
-        private static int _trailLogs;
+        private static int _trailLogs, _frenzyLogs;
+
+        // Plays a whole effect at the caster's attack speed (Status is synced: same speed on every machine).
+        public static float SetSpeed(GameObject go, Entity caster)
+        {
+            float k = caster != null && caster.Status != null ? Mathf.Clamp(caster.Status.attackSpeedMultiplier, 1f, 4f) : 1f;
+            if (go != null)
+                foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true)) { var main = ps.main; main.simulationSpeed = k; }
+            return k;
+        }
 
         // Plays the 3 attack FX one after the other.
         public static IEnumerator PlayAll(Hero hero)
@@ -357,7 +415,7 @@ namespace BriarMod
         private static void Postfix(EntityAnimation __instance, DewAnimationClip clip, int index)
         {
             if (clip == null || !BriarAnimations.IsBriarAnimator(__instance)) return;
-            DewAnimationClip resolved = BriarAnimations.Convert(clip);
+            DewAnimationClip resolved = BriarAnimations.ConvertedFor(__instance, clip); // the frenzy variant really played (Convert(clip) alone = normal clip, in-game test 2026-12-13)
             if (resolved?.entries == null || resolved.entries.Length == 0) return;
             DewAnimationEntry e = resolved.entries[Mathf.Clamp(index, 0, resolved.entries.Length - 1)];
             if (e?.rawClip != null) BriarVfx.RecordClip(__instance, e.rawClip.name);

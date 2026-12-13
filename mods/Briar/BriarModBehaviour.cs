@@ -54,7 +54,7 @@ namespace BriarMod
         private void Update()
         {
             long t = BriarPerf.Begin();
-            try { BriarNet.Tick(); }
+            try { BriarNet.Tick(); BriarWVfx.Tick(); }
             catch (System.Exception e) { BriarLog.Error("Net tick failed", e); }
             try { BriarW.Tick(); }
             catch (System.Exception e) { BriarLog.Error("W tick failed", e); }
