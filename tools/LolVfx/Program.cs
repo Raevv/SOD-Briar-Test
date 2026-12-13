@@ -34,9 +34,12 @@ static class Program
         Directory.CreateDirectory(outDir);
         foreach (string effect in pos.Skip(1))
         {
-            string full = effect.StartsWith("Briar_Base_") ? effect : "Briar_Base_" + effect;
-            Node sys = entries.Children.FirstOrDefault(c => c.Name.EndsWith("/Particles/" + full + "\""));
-            if (sys == null) { Console.Error.WriteLine("not found: " + full); return 2; }
+            // Exact system name first (works for any champion), then Briar's prefix, then any "<prefix>_<name>".
+            Node sys = entries.Children.FirstOrDefault(c => c.Name.EndsWith("/Particles/" + effect + "\""))
+                    ?? entries.Children.FirstOrDefault(c => c.Name.EndsWith("/Particles/Briar_Base_" + effect + "\""))
+                    ?? entries.Children.FirstOrDefault(c => c.Name.Contains("/Particles/") && c.Name.EndsWith("_" + effect + "\""));
+            if (sys == null) { Console.Error.WriteLine("not found: " + effect); return 2; }
+            string full = sys.Name.Trim('"').Split('/').Last();
             string path = Path.Combine(outDir, full + ".md");
             if (File.Exists(path) && !force) { Console.WriteLine("kept (exists): " + path); continue; }
             File.WriteAllText(path, Sheet.Write(full, sys), new UTF8Encoding(false));
@@ -193,6 +196,7 @@ static class Program
             data.AppendLine("```vfx");
             data.AppendLine($"effect: {name}");
             data.AppendLine("attach: TODO");
+            data.AppendLine("anims:");
             data.AppendLine("scale: 1");
 
             int idx = 0;
@@ -235,7 +239,14 @@ static class Program
                 data.AppendLine($"  texture: {tex}");
                 data.AppendLine($"  blend: {blend}");
                 data.AppendLine($"  order: {e.Child("pass")?.Value ?? "0"}");
+                // LoL primitives the Unity generator does not reproduce yet: flagged for a human decision.
+                string primType = prim?.Type ?? "";
+                if (primType is "VfxPrimitiveArbitraryTrail" or "VfxPrimitiveCameraTrail" or "VfxPrimitiveRay" or "VfxPrimitiveAttachedMesh" or "VfxPrimitivePlanarProjection")
+                    data.AppendLine($"  # TODO primitive {primType}: not handled by the generator (drawn as {shape}); see docs/VFX_GUIDE.md §5");
+                if (Flag(e, "isGroundLayer")) data.AppendLine("  # TODO isGroundLayer: LoL draws it flat on the ground (decal); orient it with facing: local + rotation");
                 if (emitterLife != null) data.AppendLine($"  emitterDuration: {N(emitterLife.Value)}");
+                string delay = e.Child("timeBeforeFirstEmission")?.Value;
+                if (delay != null && F(delay) > 0) data.AppendLine($"  delay: {N(F(delay))}");
                 if (single) data.AppendLine($"  burst: {N(rateV)}");
                 else data.AppendLine($"  rate: {N(rateV)}");
                 string rr = RandomText(rate, new[] { "" });
@@ -298,12 +309,18 @@ static class Program
                 if (td != null)
                 {
                     float[] div = Vec(td.Value);
-                    string frames = e.Child("numFrames")?.Value ?? N(div[0] * div[1]);
-                    data.AppendLine($"  flipbook: {N(div[0])} {N(div[1])} frames={frames}{(Flag(e, "isRandomStartFrame") ? " random" : "")}");
+                    if (div[0] < 1 || div[1] < 1)
+                        // e.g. { 0.5, 1 } on scrolling textures: not a sprite sheet. Meaning not confirmed yet.
+                        data.AppendLine($"  # TODO texDiv {V(div)} (< 1): not a flipbook, probably UV tiling; check visually (uvScale)");
+                    else
+                    {
+                        string frames = e.Child("numFrames")?.Value ?? N(div[0] * div[1]);
+                        data.AppendLine($"  flipbook: {N(div[0])} {N(div[1])} frames={frames}{(Flag(e, "isRandomStartFrame") ? " random" : "")}");
+                    }
                 }
                 LolValue uvo = Val(e, "birthUVOffset");
                 if (uvo?.Start != null) data.AppendLine($"  uvOffset: {V(uvo.Start)}");
-                LolValue uvs = Val(e, "particleUVScrollRate");
+                LolValue uvs = Val(e, "particleUVScrollRate") ?? Val(e, "birthUvScrollRate"); // birth* = constant per particle
                 if (uvs != null)
                 {
                     if (uvs.HasCurve) data.AppendLine($"  uvScroll: {CurveText(uvs, v => v)}");

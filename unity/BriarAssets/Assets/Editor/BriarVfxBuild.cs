@@ -78,6 +78,19 @@ public static class BriarVfxBuild
         public bool Has(string k) => kv.ContainsKey(k);
     }
 
+    // Every key the generator understands. A key outside these lists is reported (warning) instead of being
+    // silently ignored: add it here AND handle it in BuildEmitter (docs/VFX_GUIDE.md, "Étendre le générateur").
+    public static readonly HashSet<string> HeaderKeys = new HashSet<string> { "effect", "attach", "anims", "scale" };
+    public static readonly HashSet<string> EmitterKeys = new HashSet<string>
+    {
+        "shape", "texture", "blend", "order", "emitterDuration", "delay", "burst", "rate", "countRandom",
+        "lifetime", "lifetimeRandom", "linger", "size", "sizeRandom", "sizeCurve", "color", "colorRandom", "colorCurve",
+        "facing", "rotation", "rotationRandom", "spin", "velocity", "velocityRandom", "drag", "acceleration", "offset", "spawn",
+        "flipbook", "uvOffset", "uvScroll", "uvScale", "flipV", "wrap", "doubleSided", "erosion", "textureMult",
+    };
+    // Keys copied from LoL for the record but not (fully) reproduced: no warning, see the sheet's notes.
+    public static readonly HashSet<string> InfoOnlyKeys = new HashSet<string> { "linger", "acceleration", "erosion" };
+
     public class Sheet
     {
         public string effect, attach = "caster";
@@ -87,6 +100,7 @@ public static class BriarVfxBuild
 
         public static Sheet Load(string path)
         {
+            if (Path.GetFileName(path).StartsWith("_")) return null; // _TEMPLATE.md and other non-effect files
             string[] lines = File.ReadAllLines(path);
             int start = Array.FindIndex(lines, l => l.Trim() == "```vfx");
             if (start < 0) return null;
@@ -102,7 +116,12 @@ public static class BriarVfxBuild
                 int hash = v.IndexOf(" #", StringComparison.Ordinal);
                 if (hash >= 0) v = v.Substring(0, hash).Trim();
                 if (k == "emitter") { cur = new Emitter { name = v }; s.emitters.Add(cur); }
-                else if (cur != null && l.StartsWith(" ")) cur.kv[k] = v;
+                else if (cur != null && l.StartsWith(" "))
+                {
+                    cur.kv[k] = v;
+                    if (!EmitterKeys.Contains(k)) Debug.LogWarning($"[BriarVfx] {Path.GetFileName(path)} / {cur.name}: unknown key '{k}' ignored (add it to BriarVfxBuild)");
+                }
+                else if (!HeaderKeys.Contains(k)) Debug.LogWarning($"[BriarVfx] {Path.GetFileName(path)}: unknown header key '{k}' ignored");
                 else if (k == "effect") s.effect = v;
                 else if (k == "attach") s.attach = v;
                 else if (k == "anims") s.anims = v.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -183,7 +202,7 @@ public static class BriarVfxBuild
         main.duration = Mathf.Max(F(e.Get("emitterDuration", "0")), maxLife, 0.05f);
         main.loop = false;
         main.playOnAwake = true;
-        main.startDelay = 0;
+        main.startDelay = F(e.Get("delay", "0"));   // LoL emitter delay (seconds after the effect starts)
         main.startLifetime = lifeR.TryGetValue("", out var lr2) ? new ParticleSystem.MinMaxCurve(life * lr2.min, life * lr2.max) : new ParticleSystem.MinMaxCurve(life);
         main.simulationSpace = isMesh || facing == "local" ? ParticleSystemSimulationSpace.Local : ParticleSystemSimulationSpace.World;
         main.scalingMode = ParticleSystemScalingMode.Hierarchy;
@@ -404,9 +423,21 @@ public static class BriarVfxBuild
         return m;
     }
 
+    // A LoL file by name: first Briar's particle folder, then anywhere under assets-source/ (effects often reuse
+    // textures or meshes of other champions, e.g. aurelionsol_base_r_erosionshapes01).
+    static string FindSource(string name, string ext)
+    {
+        string direct = Path.Combine(LolDir, name + ext);
+        if (File.Exists(direct)) return direct;
+        string root = Path.Combine(RepoRoot, "assets-source");
+        string found = Directory.Exists(root) ? Directory.EnumerateFiles(root, name + ext, SearchOption.AllDirectories).FirstOrDefault() : null;
+        if (found != null) Log($"{name}{ext} found outside Briar's particle folder: {found}");
+        return found ?? direct;
+    }
+
     static Texture2D ImportTexture(string name, bool clamp)
     {
-        string src = Path.Combine(LolDir, name + ".png");
+        string src = FindSource(name, ".png");
         if (!File.Exists(src)) { Debug.LogWarning($"[BriarVfx] missing texture {src}"); return null; }
         string dst = $"{TexDir}/{name}.png";
         string full = Path.Combine(RepoRoot, "unity", "BriarAssets", dst);
@@ -437,7 +468,7 @@ public static class BriarVfxBuild
     // LoL textureMult: second texture multiplied on the first. Baked here into one texture.
     static Texture2D MultipliedTexture(string a, string b, bool clamp)
     {
-        string pa = Path.Combine(LolDir, a + ".png"), pb = Path.Combine(LolDir, b + ".png");
+        string pa = FindSource(a, ".png"), pb = FindSource(b, ".png");
         if (!File.Exists(pa) || !File.Exists(pb)) return ImportTexture(a, clamp);
         var ta = new Texture2D(2, 2); ta.LoadImage(File.ReadAllBytes(pa));
         var tb = new Texture2D(2, 2); tb.LoadImage(File.ReadAllBytes(pb));
@@ -461,7 +492,7 @@ public static class BriarVfxBuild
     // ------------------------------------------------------------------ .scb (r3d2Mesh 3.2) -> Mesh asset
     static Mesh LoadScb(string name)
     {
-        string src = Path.Combine(LolDir, name + ".scb");
+        string src = FindSource(name, ".scb");
         string dst = $"{GenDir}/Meshes/{name}.asset";
         if (!File.Exists(src)) { Debug.LogWarning($"[BriarVfx] missing mesh {src}"); return null; }
         using var br = new BinaryReader(File.OpenRead(src));
@@ -527,17 +558,22 @@ public static class BriarVfxBuild
         var preview = new GameObject("VFX Preview").AddComponent<BriarVfxPreview>();
         var fx = new List<GameObject>();
         var sheets = Directory.GetFiles(SheetDir, "*.md").Select(Sheet.Load).Where(x => x != null).ToList();
-        // One station per attack animation of the mod: Briar + target + every effect linked to that animation.
-        var anims = sheets.SelectMany(s => s.anims).Distinct().OrderBy(a => a).ToList();
+        // One station per animation of the mod (sheet field "anims"): Briar + a target + every effect linked to
+        // that animation, so a whole FX (trail + impact...) plays together. A sheet without "anims" gets its own
+        // station, named after the effect (useful while a new effect is not yet linked to an animation).
+        var groups = sheets.SelectMany(s => s.anims).Distinct().OrderBy(a => a)
+            .Select(a => (name: a, list: sheets.Where(s => s.anims.Contains(a)).ToList()))
+            .Concat(sheets.Where(s => s.anims.Length == 0).OrderBy(s => s.effect).Select(s => (name: s.effect, list: new List<Sheet> { s })))
+            .ToList();
         float x = 0;
-        foreach (string anim in anims)
+        foreach (var (anim, group) in groups)
         {
             var station = new GameObject("FX " + anim).transform;
             station.position = new Vector3(x, 0, 0);
             Mannequin(station, "Briar");                                  // Briar at the origin, facing +Z
             Transform target = Dummy(station, new Vector3(0, 0, 1.2f));   // target 1.2 m in front of her
             var parts = new List<string>();
-            foreach (Sheet s in sheets.Where(s => s.anims.Contains(anim)))
+            foreach (Sheet s in group)
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}/{s.effect}.prefab");
                 var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
@@ -663,14 +699,19 @@ public static class BriarVfxBuild
             cam.transform.LookAt(c);
             var mine = p.effects.Where(f => f.transform.root == station).ToList();
             foreach (GameObject other in p.effects) other.SetActive(mine.Contains(other));
+            // The 4 capture times fit a 0.5 s effect (attacks); longer effects (spells) are spread over their duration.
+            var systems = mine.SelectMany(f => f.GetComponentsInChildren<ParticleSystem>(true)).ToList();
+            float duration = systems.Select(ps => ps.main.startDelay.constantMax + ps.main.startLifetime.constantMax).DefaultIfEmpty(0.5f).Max();
+            float stretch = Mathf.Max(1f, duration / 0.5f);
+            float[] shots = times.Select(t => t * stretch).ToArray();
             var strip = new Texture2D(960 * times.Length / 2, 540 / 2 * 1, TextureFormat.RGB24, false);
-            for (int i = 0; i < times.Length; i++)
+            for (int i = 0; i < shots.Length; i++)
             {
-                foreach (var ps in mine.SelectMany(f => f.GetComponentsInChildren<ParticleSystem>(true)))
+                foreach (var ps in systems)
                 {
-                    ps.Simulate(times[i], false, true, false);
+                    ps.Simulate(shots[i], false, true, false);
                     var uv = ps.GetComponent<BriarFxUvScroll>();
-                    if (uv != null) uv.Apply(times[i]);
+                    if (uv != null) uv.Apply(shots[i]);
                 }
                 cam.targetTexture = rt;
                 cam.Render();
@@ -685,7 +726,7 @@ public static class BriarVfxBuild
             strip.Apply();
             string file = Path.Combine(PreviewDir, station.name.Replace(" ", "_") + ".png");
             File.WriteAllBytes(file, strip.EncodeToPNG());
-            Log($"capture: {file} (t = {string.Join(", ", times.Select(t => t.ToString("0.00", CultureInfo.InvariantCulture)))} s)");
+            Log($"capture: {file} (t = {string.Join(", ", shots.Select(t => t.ToString("0.00", CultureInfo.InvariantCulture)))} s)");
         }
         cam.targetTexture = null;
         RenderTexture.active = null;
@@ -726,11 +767,20 @@ public static class BriarVfxBuild
         AssetDatabase.ImportAsset(txt, ImportAssetOptions.ForceUpdate);
         assets.Add(txt);
 
+        // Manifest read by the mod (BriarVfx.cs): one line per effect "effect|attach|anim anim...".
+        // Lets the mod play any effect by name (console briar_fx_play) without hard-coding it.
+        var manifest = Directory.GetFiles(SheetDir, "*.md").Select(Sheet.Load).Where(s => s != null)
+            .Select(s => $"{s.effect}|{s.attach}|{string.Join(" ", s.anims)}");
+        string man = $"{BundleSrcDir}/briar_vfx_manifest.txt";
+        File.WriteAllText(Path.Combine(RepoRoot, "unity", "BriarAssets", man), string.Join("\n", manifest));
+        AssetDatabase.ImportAsset(man, ImportAssetOptions.ForceUpdate);
+        assets.Add(man);
+
         string outDir = Path.Combine(RepoRoot, "unity", "BriarAssets", "Build", "vfx");
         Directory.CreateDirectory(outDir);
         var build = new AssetBundleBuild { assetBundleName = BundleName, assetNames = assets.ToArray() };
-        var manifest = BuildPipeline.BuildAssetBundles(outDir, new[] { build }, BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneWindows64);
-        if (manifest == null) throw new Exception("BuildAssetBundles failed");
+        var abManifest = BuildPipeline.BuildAssetBundles(outDir, new[] { build }, BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneWindows64);
+        if (abManifest == null) throw new Exception("BuildAssetBundles failed");
         Directory.CreateDirectory(ModAssetsDir);
         string bundle = Path.Combine(ModAssetsDir, BundleName + ".bundle");
         File.Copy(Path.Combine(outDir, BundleName), bundle, true);
