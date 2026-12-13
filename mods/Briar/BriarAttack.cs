@@ -17,6 +17,16 @@ public class Ai_Briar_Attack : MeleeAttackInstance
 {
     public override bool reuseInRoom => true; // pooled between attacks, like Vesper's
 
+    // Runs on every machine when the attack lands (the game plays Vesper's swing trail, startEffect, at this moment):
+    // we play Briar's trail for the animation she just played (Attack1_AB, Attack2_AB or the crit), locally,
+    // and, when the attack has no target, the impact in front of her (with a target, the server plays it on the target).
+    protected override void OnCreate()
+    {
+        try { BriarVfx.PlayAttack(info.caster, info.target, info.rotation, this is Ai_Briar_Attack_Crit); }
+        catch (System.Exception e) { BriarLog.Error("PlayTrail failed", e); }
+        base.OnCreate();
+    }
+
     private static int _hits;
 
     // Runs on the server only (MeleeAttackInstance.OnCreate returns early on clients).

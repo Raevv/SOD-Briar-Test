@@ -148,6 +148,10 @@ namespace BriarMod
             hit.mainTargetDamage = crit.mainTargetDamage = 1.1f;
             hit.subTargetDamage = crit.subTargetDamage = 0.4f;
 
+            // VFX (docs/vfx): Briar's LoL trails and impacts instead of Vesper's (sounds, attachment, shake kept).
+            BriarVfx.ReplaceAttackVisuals(hit, "Briar_Base_Basic_Attack_Hit_01");
+            BriarVfx.ReplaceAttackVisuals(crit, "Briar_Base_Crit_Attack_Hit_01");
+
             At_Briar_Attack trigger = CloneAs<At_Briar_Attack>(DewResources.GetByShortTypeName<AttackTrigger>(SourceAttackTrigger), typeof(AttackTrigger), AttackTriggerAssetId);
             // Point each config at our instances: config 0 = normal, config 1 = crit (AttackTrigger.UpdateConfigIndexForCrit).
             for (int i = 0; i < trigger.configs.Length; i++)

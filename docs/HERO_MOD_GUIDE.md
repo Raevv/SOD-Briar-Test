@@ -261,7 +261,7 @@ Unity : **6000.0.77f1** installé le 2026-12-12 (Windows Build Support Mono). N�
 | 3 | ✅ *Testé le 2026-12-12 (`mods/Briar/BriarQ.cs`, clone du souvenir commun Chomp) : bond, ~122 dégâts, étourdissement, -20 % armure, soin ; 0 exception.* **Premier sort (Q)** avec visuel temporaire (VFX existant du jeu) : `St_Briar_Q` + `Ai_Briar_Q`, ciblage `Target`, dégâts `ScalingValue`, cooldown | Sort lancé, cooldown affiché, dégâts appliqués côté serveur |
 | 4 | ✅ *Validé le 2026-12-12 (mannequin visible et animé, après passage au shader `Dew/Dew Entity`) : projet `unity/BriarAssets` (mannequin humanoïde généré par `BriarBuild.cs`), `tools/build-assets.ps1`, `mods/Briar/BriarModel.cs` (corps de Vesper masqué, pose recopiée par retargeting humanoïde `HumanPoseHandler`).* **Valider le pipeline d'assets** : un cube ou mannequin animé en AssetBundle (Unity 6000.0.77f1) affiché comme modèle | Modèle visible dans le lobby et en jeu, animations idle et course |
 | 5 | ⏳ *À faire. Décision en attente (§9.1) : où placer W et E.* **Autres sorts** : Identity (passif *Crimson Curse*), R (*Certain Death*), Movement, W/E | Chaque sort testé seul |
-| 6 | 🟡 *En partie fait le 2026-12-12 : vrai modèle (`briar.glb` → glTFast → bundle), shader du jeu, animations propres (idle, course, mort, attaques A+B, Q Spell1_mid+Exit). Reste : course latérale/arrière, icônes, textes FR/EN, effets visuels (§9.2).* **Modèle et animations de Briar**, icônes, localisation FR/EN | Visuel final, animations synchronisées avec les sorts |
+| 6 | 🟡 *En partie fait le 2026-12-12 : vrai modèle (`briar.glb` → glTFast → bundle), shader du jeu, animations propres (idle, course, mort, attaques A+B, Q Spell1_mid+Exit). Reste : course latérale/arrière, icônes, textes FR/EN, effets des sorts (§9.2). ✅ VFX des auto-attaques validés en jeu le 2026-12-13 (voir §9.2).* **Modèle et animations de Briar**, icônes, localisation FR/EN | Visuel final, animations synchronisées avec les sorts |
 | 7 | **Co-op** : 2 PC (ou 2 instances), même version du mod ; vérification de version hôte/client par message réseau ; VFX répliqués | L'hôte et le client voient la même chose, sans erreur dans les 2 logs |
 | 8 | Équilibrage (JSON Overrides possibles), étoiles de constellation (optionnel), publication éventuelle | – |
 
@@ -351,9 +351,9 @@ Un Traveler n'a que **Q, R, Identité, Mouvement** ; W/E sont des souvenirs rama
 Dans tous les cas : Identité = *Crimson Curse* (saignement + soin bonifié à vie basse), R = *Certain Death* (clips `spell4_*`). Ordre proposé : Identité → R → Mouvement/W → E.
 
 ### 9.2 Effets visuels (VFX)
-- `briar.glb` ne contient **aucun effet**. Les mods de richie re-simulent les particules de LoL (définitions extraites des fichiers du jeu, ~2 300 émetteurs, 651 textures, ~100 classes C#) : fidèle mais énorme.
-- **Plan retenu (proposé)** : d'abord recolorer des effets du jeu (rapide, déjà synchronisés en réseau), puis recréer les effets marquants dans Unity (Particle System, Trail Renderer sur les os des mains) à partir des **textures PNG** que l'utilisateur peut télécharger (à ranger dans `assets-source/vfx/<sort>/`, non versionné), déclenchés par des AnimationEvents ou depuis les sorts.
-- **À tester en premier** : que le jeu affiche nos shaders de particules (risque identique au shader Lit des corps ; sinon copier un matériau d'effet du jeu et y mettre nos textures).
+- ✅ **Auto-attaques validées en jeu le 2026-12-13** : un FX complet par animation d’attaque (`Attack1_AB`, `Attack2_AB`, critique), recréés depuis les définitions LoL (`skin0.py`, PNG, maillages `.scb`) ; détail et méthode dans **`docs/VFX_GUIDE.md`** et `docs/vfx/`.
+- Chaîne : `tools/LolVfx` (fiche à partir du `.py`) → fiche `docs/vfx/<effet>.md` (source de vérité) → `tools/build-vfx.ps1` (prefabs, scène `VFX_Preview`, captures, `briar_vfx.bundle`) → `mods/Briar/BriarVfx.cs`.
+- **Suite, même méthode** : un FX pour la frénésie (W), puis un FX par sort (Q, R…), quand les sorts seront faits.
 
 ### 9.3 Petits restes
 - Course latérale/arrière (même clip que la course avant pour l'instant) ; 3e variante d'attaque `Attack3_AB` inutilisée (l'attaque de Vesper n'a que 2 entrées) ; icônes du héros et des sorts ; textes FR/EN ; désactivation/réactivation du mod sans redémarrer ; co-op (étape 7).

@@ -50,3 +50,7 @@ unity/BriarAssets/Assets/LoL.meta
 *.glb
 *.gltf
 *.fbx
+
+# VFX session: generated Unity outputs and preview captures (they show LoL textures: never versioned)
+unity/BriarAssets/obj/
+docs/vfx/previews/

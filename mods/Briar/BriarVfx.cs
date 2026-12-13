@@ -1,0 +1,312 @@
+// Briar's VFX (docs/vfx): bundle assets/briar_vfx.bundle, built by tools/build-vfx.ps1 from the validated sheets.
+// Step 8 of the VFX session: test only (console command briar_fx), not yet wired to the attacks.
+//
+// - One FX per attack animation of the mod (BriarAnimations): trail on Briar + impact on the target.
+// - UV scrolling (LoL particleUVScrollRate) is done on a copy of each particle mesh (FxUvScroll), because the
+//   particle shaders ignore _BaseMap_ST; settings come from briar_vfx_uv.txt in the bundle.
+// - Shader: the bundle's materials use URP Particles/Unlit. If the game does not draw them, briar_fx_shader
+//   switches them to the game's own copy, Dew/Dew Particles Unlit (same properties and keywords).
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace BriarMod
+{
+    internal static class BriarVfx
+    {
+        public const string BundleFile = "assets/briar_vfx.bundle";
+        public const string GameShaderName = "Dew/Dew Particles Unlit";
+
+        // FX per attack animation (keep in sync with docs/vfx/README.md)
+        public static readonly (string anim, string trail, string impact)[] AttackFx =
+        {
+            ("Attack1_AB", "Briar_Base_BA_Swipe_01", "Briar_Base_Basic_Attack_Hit_01"),
+            ("Attack2_AB", "Briar_Base_BA_Swipe_02", "Briar_Base_Basic_Attack_Hit_01"),
+            ("Crit", "Briar_Base_BA_Swipe_Crit_01", "Briar_Base_Crit_Attack_Hit_01"),
+        };
+
+        private static AssetBundle _bundle;
+        private static readonly Dictionary<string, GameObject> Prefabs = new Dictionary<string, GameObject>();
+        private static readonly Dictionary<string, UvData> Uv = new Dictionary<string, UvData>(); // "prefab/emitter"
+        private static readonly Dictionary<Material, Shader> BundleShaders = new Dictionary<Material, Shader>();
+        public static bool UsingGameShader { get; private set; }
+
+        public class UvData
+        {
+            public Vector2 offset, scale;
+            public bool flipV;
+            public float lifetime;
+            public float[] times;
+            public Vector2[] rates;
+
+            public Vector2 Rate(float t)
+            {
+                if (times.Length == 0) return Vector2.zero;
+                if (t <= times[0]) return rates[0];
+                for (int i = 1; i < times.Length; i++)
+                    if (t <= times[i]) return Vector2.Lerp(rates[i - 1], rates[i], (t - times[i - 1]) / Mathf.Max(times[i] - times[i - 1], 1e-5f));
+                return rates[rates.Length - 1];
+            }
+        }
+
+        public static bool Load(string modPath)
+        {
+            if (_bundle != null) return true;
+            string path = Path.Combine(modPath, BundleFile);
+            if (!File.Exists(path)) { BriarLog.Warn("No VFX bundle at " + path); return false; }
+            foreach (AssetBundle loaded in AssetBundle.GetAllLoadedAssetBundles().ToList())
+                if (loaded != null && loaded.GetAllAssetNames().Any(n => n.EndsWith("briar_vfx_uv.txt")))
+                {
+                    BriarLog.Info("Unloading a previous copy of the VFX bundle (mod reload)");
+                    loaded.Unload(true);
+                }
+            _bundle = AssetBundle.LoadFromFile(path);
+            if (_bundle == null) { BriarLog.Error("AssetBundle.LoadFromFile failed: " + path); return false; }
+
+            foreach (GameObject go in _bundle.LoadAllAssets<GameObject>()) Prefabs[go.name] = go;
+            TextAsset uv = _bundle.LoadAsset<TextAsset>("briar_vfx_uv");
+            if (uv != null) ParseUv(uv.text);
+            foreach (Material m in Prefabs.Values.SelectMany(p => p.GetComponentsInChildren<Renderer>(true)).Select(r => r.sharedMaterial).Where(m => m != null).Distinct())
+                BundleShaders[m] = m.shader;
+
+            Shader s = BundleShaders.Values.FirstOrDefault();
+            BriarLog.Info($"VFX bundle loaded: {Prefabs.Count} prefabs ({string.Join(", ", Prefabs.Keys)}), {Uv.Count} UV-scroll emitters, " +
+                          $"{BundleShaders.Count} materials, shader '{(s != null ? s.name : "null")}' supported={(s != null && s.isSupported)}");
+            return true;
+        }
+
+        public static void Unload()
+        {
+            if (UsingGameShader) SetGameShader(false);
+            BundleShaders.Clear();
+            Prefabs.Clear();
+            Uv.Clear();
+            if (_bundle != null) _bundle.Unload(true);
+            _bundle = null;
+        }
+
+        public static UvData GetUv(string key) => key != null && Uv.TryGetValue(key, out UvData d) ? d : null;
+
+        private static void ParseUv(string text)
+        {
+            foreach (string line in text.Split('\n'))
+            {
+                string[] p = line.Trim().Split('|');
+                if (p.Length < 7) continue;
+                float[] Pair(string s) => s.Split(' ').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+                var keys = p[6].Split(';').Where(k => k.Contains("=")).Select(k => k.Split('=')).ToArray();
+                var d = new UvData
+                {
+                    offset = new Vector2(Pair(p[2])[0], Pair(p[2])[1]),
+                    scale = new Vector2(Pair(p[3])[0], Pair(p[3])[1]),
+                    flipV = p[4] == "1",
+                    lifetime = float.Parse(p[5], CultureInfo.InvariantCulture),
+                    times = keys.Select(k => float.Parse(k[0], CultureInfo.InvariantCulture)).ToArray(),
+                    rates = keys.Select(k => { float[] v = Pair(k[1]); return new Vector2(v[0], v[1]); }).ToArray(),
+                };
+                Uv[p[0] + "/" + p[1]] = d;
+            }
+        }
+
+        // Switches every VFX material between the bundle's shader (URP Particles/Unlit) and the game's copy.
+        public static void SetGameShader(bool on)
+        {
+            Shader game = on ? Resources.FindObjectsOfTypeAll<Shader>().FirstOrDefault(x => x.name == GameShaderName) ?? Shader.Find(GameShaderName) : null;
+            if (on && game == null) { BriarLog.Warn($"Shader '{GameShaderName}' not found (not loaded yet? try in a run)"); return; }
+            foreach (var kv in BundleShaders)
+            {
+                int queue = kv.Key.renderQueue;
+                kv.Key.shader = on ? game : kv.Value;
+                kv.Key.renderQueue = queue;
+            }
+            UsingGameShader = on;
+            BriarLog.Info($"VFX shader -> {(on ? GameShaderName : "bundle (URP Particles/Unlit)")}, supported={(on ? game.isSupported : BundleShaders.Values.First().isSupported)}");
+        }
+
+        // Plays one attack FX around 'hero': trail on Briar, impact 1.2 m in front at chest height (test only, local).
+        public static void PlayAttackFx(Hero hero, int index)
+        {
+            var fx = AttackFx[index];
+            Transform t = hero.transform;
+            GameObject trail = Spawn(fx.trail, t.position, t.rotation, t);
+            Vector3 hit = t.position + t.forward * 1.2f + Vector3.up * 0.9f;
+            GameObject impact = Spawn(fx.impact, hit, Quaternion.LookRotation(-t.forward), null);
+            BriarLog.Info($"FX {fx.anim}: trail={(trail != null)}, impact={(impact != null)}, hero at {t.position}, facing {t.forward}");
+        }
+
+        private static GameObject Spawn(string name, Vector3 pos, Quaternion rot, Transform parent)
+        {
+            if (!Prefabs.TryGetValue(name, out GameObject prefab)) { BriarLog.Warn("VFX prefab not found: " + name); return null; }
+            GameObject go = Object.Instantiate(prefab, pos, rot, parent);
+            go.name = name;
+            foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true))
+                if (Uv.TryGetValue(name + "/" + ps.name, out UvData d)) ps.gameObject.AddComponent<FxUvScroll>().key = name + "/" + ps.name;
+            foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true)) ps.Play(false);
+            Object.Destroy(go, 2.5f);
+            return go;
+        }
+
+        // ---------------------------------------------------------------- wiring into Briar's attack (registration time)
+        // The attack instances are runtime clones of Vesper's (BriarRegistry). Their effect objects stay (sounds,
+        // FxAttachToEntity, camera shake, network path), but Vesper's visuals are switched off:
+        //  - startEffect / startEffectNoStop / endEffect: Vesper's swing; Briar's trail is played by PlayTrail instead,
+        //    because it depends on the animation (Attack1_AB / Attack2_AB / crit);
+        //  - fxHitMain / fxHitSub: impact on the target, played by the server for everyone (DewEffect, by path in the
+        //    prefab): our impact prefab is added inside them, so it is networked like Vesper's.
+        public static void ReplaceAttackVisuals(MeleeAttackInstance inst, string impactPrefab)
+        {
+            if (inst == null) return;
+            if (!Prefabs.TryGetValue(impactPrefab, out GameObject prefab)) { BriarLog.Warn($"VFX: {impactPrefab} missing, {inst.name} keeps Vesper's visuals"); return; }
+            var stripped = new List<string>();
+            foreach (GameObject fx in new[] { inst.startEffect, inst.startEffectNoStop, inst.endEffect, inst.fxHitMain, inst.fxHitSub }.Where(g => g != null).Distinct())
+                stripped.Add(fx.name + ":" + StripVisuals(fx));
+            foreach (GameObject hit in new[] { inst.fxHitMain, inst.fxHitSub }.Where(g => g != null).Distinct())
+            {
+                GameObject child = Object.Instantiate(prefab, hit.transform, false);
+                child.name = impactPrefab; // the name is also the UV-scroll key (FxUvScroll)
+                child.transform.localPosition = Vector3.zero;
+                child.transform.localRotation = Quaternion.identity;
+                foreach (ParticleSystem ps in child.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    // Only DewEffect may start it (on the target). With playOnAwake it also fired by itself on Briar
+                    // each time the attack instance was activated (in-game test 2026-12-13).
+                    var main = ps.main;
+                    main.playOnAwake = false;
+                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    if (Uv.ContainsKey(impactPrefab + "/" + ps.name)) ps.gameObject.AddComponent<FxUvScroll>().key = impactPrefab + "/" + ps.name;
+                }
+                // The game moves an effect onto its target through IAttachableToEntity components (FxAttachToEntity).
+                // Vesper's are on the visual children we switched off, not on 'Hit' itself: without our own, the
+                // impact stayed where the attack instance is, i.e. on Briar (in-game test 2026-12-13).
+                var existing = hit.GetComponentsInChildren<FxAttachToEntity>(true);
+                BriarLog.Info($"VFX: {inst.name}/{hit.name} attach components: " +
+                              (existing.Length == 0 ? "none" : string.Join(", ", existing.Select(a => $"{a.name}({a.position}, {a.rotation})"))));
+                if (hit.GetComponent<FxAttachToEntity>() == null)
+                {
+                    var attach = child.AddComponent<FxAttachToEntity>();
+                    attach.position = FxAttachToEntity.PositionType.Center;
+                    attach.rotation = FxAttachToEntity.RotationType.DoNothing;
+                }
+            }
+            BriarLog.Info($"VFX: {inst.name}: Vesper's visuals off ({string.Join(", ", stripped)}), impact {impactPrefab} in " +
+                          $"{(inst.fxHitMain != null ? inst.fxHitMain.name : "-")}/{(inst.fxHitSub != null ? inst.fxHitSub.name : "-")}");
+        }
+
+        // Turns off particles, renderers and lights of one of Vesper's effect objects; keeps everything else (sound, shake...).
+        private static string StripVisuals(GameObject fx)
+        {
+            int ps = 0, r = 0, l = 0;
+            foreach (ParticleSystem p in fx.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var em = p.emission; em.enabled = false;
+                ps++;
+            }
+            foreach (Renderer rd in fx.GetComponentsInChildren<Renderer>(true)) { rd.enabled = false; r++; }
+            foreach (Light li in fx.GetComponentsInChildren<Light>(true)) { li.enabled = false; l++; }
+            return $"{ps} ps/{r} renderers/{l} lights";
+        }
+
+        // ---------------------------------------------------------------- trail at each attack (every machine)
+        // Last ability clip played by each Briar animator (recorded by the patch below, on every machine).
+        private static readonly Dictionary<EntityAnimation, string> LastClip = new Dictionary<EntityAnimation, string>();
+        public static void RecordClip(EntityAnimation anim, string clip) { if (anim != null) LastClip[anim] = clip; }
+
+        // Trail for the animation just played; with no target, also the impact 1.2 m in front at chest height
+        // (with a target, the server plays the impact on it through fxHitMain/fxHitSub).
+        public static void PlayAttack(Entity caster, Entity target, Quaternion attackRotation, bool crit)
+        {
+            if (caster == null || Prefabs.Count == 0) return;
+            string clip = caster.Animation != null && LastClip.TryGetValue(caster.Animation, out string c) ? c : null;
+            int index = crit ? 2 : clip == "Attack2_AB" ? 1 : 0;
+            Transform t = caster.transform;
+            Spawn(AttackFx[index].trail, t.position, t.rotation, t);
+            if (target == null)
+            {
+                Vector3 fwd = attackRotation * Vector3.forward;
+                fwd.y = 0;
+                if (fwd.sqrMagnitude < 0.01f) fwd = t.forward;
+                fwd.Normalize();
+                Spawn(AttackFx[index].impact, t.position + fwd * 1.2f + Vector3.up * 0.9f, Quaternion.LookRotation(-fwd), null);
+            }
+            if (_trailLogs++ < 6) BriarLog.Info($"VFX attack {AttackFx[index].anim}: trail {AttackFx[index].trail}, impact {(target == null ? "in front (no target)" : "on target")} (last clip {clip ?? "?"}, crit={crit})");
+        }
+        private static int _trailLogs;
+
+        // Plays the 3 attack FX one after the other.
+        public static IEnumerator PlayAll(Hero hero)
+        {
+            for (int i = 0; i < AttackFx.Length; i++)
+            {
+                if (hero == null) yield break;
+                PlayAttackFx(hero, i);
+                yield return new WaitForSeconds(1.5f);
+            }
+        }
+    }
+
+    // Runtime twin of the Unity project's BriarFxUvScroll: scrolls the UVs of a per-instance copy of the particle mesh.
+    internal class FxUvScroll : MonoBehaviour
+    {
+        public string key;           // "prefab/emitter" in BriarVfx.Uv (a string survives Instantiate, used by the game's FX pool)
+        private BriarVfx.UvData data;
+        private ParticleSystem _ps;
+        private ParticleSystemRenderer _renderer;
+        private Mesh _copy;
+        private Vector2[] _baseUv, _uv;
+
+        private void Start()
+        {
+            _ps = GetComponent<ParticleSystem>();
+            _renderer = GetComponent<ParticleSystemRenderer>();
+            data = BriarVfx.GetUv(key);
+            if (data == null) // fallback from the names: .../Briar_Base_<effect>/<emitter> (names survive any copy)
+                for (Transform p = transform.parent; p != null && data == null; p = p.parent)
+                    if (p.name.StartsWith("Briar_Base_")) data = BriarVfx.GetUv(p.name.Replace("(Clone)", "").Trim() + "/" + name);
+            if (_renderer == null || _renderer.mesh == null || data == null) { enabled = false; return; }
+            _copy = Instantiate(_renderer.mesh);
+            _baseUv = _copy.uv;
+            _uv = new Vector2[_baseUv.Length];
+            _renderer.mesh = _copy;
+        }
+
+        private void LateUpdate()
+        {
+            float age = _ps.time;
+            Vector2 off = data.offset;
+            const int steps = 32;
+            float dt = age / steps;
+            for (int i = 0; i < steps; i++)
+                off += data.Rate(Mathf.Clamp01((i + 0.5f) * dt / Mathf.Max(data.lifetime, 1e-4f))) * dt;
+            float sy = data.flipV ? -data.scale.y : data.scale.y;
+            // LoL UV space (v down); the .scb meshes store v' = 1 - v
+            for (int i = 0; i < _uv.Length; i++)
+                _uv[i] = new Vector2(_baseUv[i].x * data.scale.x + off.x, 1f - ((1f - _baseUv[i].y) * sy + off.y));
+            _copy.uv = _uv;
+        }
+
+        private void OnDestroy()
+        {
+            if (_copy != null) Destroy(_copy);
+        }
+    }
+}
+
+namespace BriarMod
+{
+    // Records which clip Briar's animator plays (every machine runs this RPC), so PlayTrail picks the matching trail.
+    [HarmonyLib.HarmonyPatch(typeof(EntityAnimation), "UserCode_RpcPlayAbilityAnimation__DewAnimationClip__Int32__Single")]
+    internal static class Patch_EntityAnimation_RecordAbilityClip
+    {
+        private static void Postfix(EntityAnimation __instance, DewAnimationClip clip, int index)
+        {
+            if (clip == null || !BriarAnimations.IsBriarAnimator(__instance)) return;
+            DewAnimationClip resolved = BriarAnimations.Convert(clip);
+            if (resolved?.entries == null || resolved.entries.Length == 0) return;
+            DewAnimationEntry e = resolved.entries[Mathf.Clamp(index, 0, resolved.entries.Length - 1)];
+            if (e?.rawClip != null) BriarVfx.RecordClip(__instance, e.rawClip.name);
+        }
+    }
+}
