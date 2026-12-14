@@ -13,7 +13,7 @@
 //                       stops at the FIRST enemy hit (Death Mark pierces and marks the last one).
 //   Se_Briar_R_Mark     clone of Se_Q_DeathMark_Marked (a replicated status effect): the prey's mark, alive as long as
 //                       Hematomania; every machine shows its looping effect while it exists.
-// Hematomania = Blood Frenzy's frenzy code (BriarW.StartFrenzy) with other parameters: no time limit, the prey first
+// Hematomania = its own frenzy state (BriarW.StartFrenzy, independent of Blood Frenzy's): no time limit, the prey first
 // at any distance, life steal, more move speed, armor. It ends when the prey dies (mark gone), when Briar dies, or
 // when Chilling Scream (E) is cast (BriarW.End, branch feature/briar-e).
 // Every number: BriarRSettings (mod settings menu, BriarModBehaviour.certainDeath.json), sent to co-op clients by BriarNet.
@@ -393,6 +393,8 @@ namespace BriarMod
         public float fallbackSearchRadius = 100f;
         [LabelText("Fin sans coup porté (s)")] [Description("Sécurité (pas dans LoL) : fin si aucun coup pendant ce temps. 0 = jamais")]
         public float idleTimeout = 10f;
+        [LabelText("Durée max de l'Hématomanie (s)")] [Description("LoL : aucune, dure jusqu'à la mort de la proie (ou de Briar). 0 = aucune limite. Indépendante de la durée de Blood Frenzy")]
+        public float hematomaniaMaxDuration = 0f;
         [LabelText("Niveau des effets de Blood Frenzy")] [Description("Vrai : niveau du W si Briar l'a, sinon celui du R. Faux : toujours celui du R")]
         public bool frenzyLevelFromW = true;
 
@@ -451,7 +453,7 @@ namespace BriarMod
             int rl = Mathf.Max(1, r.level);
             var src = new FrenzySource
             {
-                name = "Hematomania", skill = r, level = Lvl, duration = 0f, searchRadius = Mathf.Max(1f, S.fallbackSearchRadius),
+                name = "Hematomania", skill = r, level = Lvl, duration = Mathf.Max(0f, S.hematomaniaMaxDuration), searchRadius = Mathf.Max(1f, S.fallbackSearchRadius),
                 priority = prey, endWithoutTarget = false, endWhenPriorityDies = true, idleTimeout = S.idleTimeout,
                 lifeSteal = Mathf.Max(0f, St_Briar_R.rLifeSteal.GetValue(rl, hero)),
                 extraBonus = (h, b) =>
@@ -508,7 +510,7 @@ namespace BriarMod
             foreach (Hero hero in am.allHeroes)
             {
                 St_Briar_R r = ROf(hero);
-                if (r != null && r.currentConfigIndex == St_Briar_R.Hematomania && BriarW.SourceOf(hero)?.skill != r)
+                if (r != null && r.currentConfigIndex == St_Briar_R.Hematomania && !BriarW.IsHematomaniaActive(hero))
                 {
                     r.currentConfigIndex = St_Briar_R.Ready;
                     ClearMark(hero);
@@ -536,10 +538,10 @@ namespace BriarMod
             Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
             St_Briar_R r = ROf(hero);
             if (r == null) return hero == null ? "no hero" : $"no Certain Death (R={hero.Skill?.R?.GetType().Name})";
-            FrenzySource src = BriarW.SourceOf(hero);
+            string frenzy = BriarW.FrenzyStatus(hero);
             return $"R lvl {r.level} state={r.currentConfigIndex} charges=[{string.Join(",", r.currentCharges)}] cd={r.currentUnscaledCooldownTimes[0]:0.0}s " +
-                   $"frenzy={(src != null ? src.name : "none")} mark={(Marks.TryGetValue(hero, out var m) && m != null ? m.victim?.GetType().Name : "none")} " +
-                   $"AS={hero.Status.attackSpeedMultiplier:0.00}x MS={hero.Status.movementSpeedMultiplier:0.00}x armor={hero.Status.armor:0.#}";
+                   $"mark={(Marks.TryGetValue(hero, out var m) && m != null ? m.victim?.GetType().Name : "none")} " +
+                   "| " + frenzy;
         }
     }
 

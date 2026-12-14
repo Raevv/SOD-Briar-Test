@@ -215,7 +215,7 @@ namespace BriarMod
                   $"({N(s.snackMonsterMultiplier)}% against monsters), and {Y("restores")} Health equal to ");
                 E("wSnackHeal", "P0");
                 T(" of the damage dealt.");
-                if (s.snackEndsFrenzy) T($" Ends the {Y("Frenzy")}.");
+                T(s.snackEndsFrenzy ? $" Ends the {Y("Frenzy")}." : $" Once per {Y("Blood Frenzy")} cast; the {Y("Frenzy")} goes on.");
                 return n;
             }
             var data = new SkillData { memory = "Briar gives in to the hunger.", configs = new List<SkillConfigData>() };

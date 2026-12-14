@@ -66,6 +66,8 @@ namespace BriarMod
             catch (System.Exception e) { BriarLog.Error("R tick failed", e); }
             try { BriarW.ClientTick(); }
             catch (System.Exception e) { BriarLog.Error("W client tick failed", e); }
+            try { FrenzyHudTick(); } // briar_frenzy live view
+            catch (System.Exception e) { BriarLog.Error("Frenzy live view failed", e); }
             try { BriarPassive.Tick(); }
             catch (System.Exception e) { BriarLog.Error("Passive tick failed", e); }
             try { BriarLoadout.Tick(); } // star levels backup (every 2 s, only when changed)
