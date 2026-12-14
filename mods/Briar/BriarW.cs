@@ -399,12 +399,12 @@ namespace BriarMod
             return atk == null || atk.currentConfig.targetValidator == null || atk.currentConfig.targetValidator.Evaluate(hero, e);
         }
 
-        // Priority target first (R mark, any distance), then the nearest enemy (the attack's own target rules) within
+        // Priority target first (R mark, any distance), then the nearest enemy (the attack's own target rules) OR Jonas within
         // the radius; keeps the current one while valid.
         private static Entity FindTarget(Hero hero, Entity current, Entity priority, float r)
         {
             if (priority != null && Attackable(hero, priority)) return priority;
-            if (current != null && current != priority && !current.IsNullInactiveDeadOrKnockedOut() && hero.GetRelation(current) == EntityRelation.Enemy
+            if (current != null && current != priority && !current.IsNullInactiveDeadOrKnockedOut() && (hero.GetRelation(current) == EntityRelation.Enemy || current is PropEnt_Merchant_Jonas)
                 && (current.position - hero.position).sqrMagnitude <= r * r) return current;
             AbilityTrigger atk = hero.Ability.attackAbility;
             if (atk == null) return null;
@@ -413,6 +413,24 @@ namespace BriarMod
             foreach (Entity e in list)
             {
                 if (e == null || e.IsNullInactiveDeadOrKnockedOut() || hero.GetRelation(e) != EntityRelation.Enemy) continue;
+                float d = (e.position - hero.position).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = e; }
+            }
+            handle.Return();
+            Entity jonas = FindJonas(hero, r); // same rank as an enemy: the nearest of all wins
+            if (jonas != null && (best == null || (jonas.position - hero.position).sqrMagnitude < bestD)) best = jonas;
+            return best;
+        }
+
+        // Jonas (the shop merchant, PropEnt_Merchant_Jonas) is not an enemy for the game (relation check above), but
+        // players can hit him: for the frenzy he counts as an enemy (nearest target wins). Allies (co-op players, summons) never.
+        private static Entity FindJonas(Hero hero, float r)
+        {
+            List<Entity> list = DewPhysics.OverlapCircleAllEntities(out var handle, hero.position, r);
+            Entity best = null; float bestD = float.MaxValue;
+            foreach (Entity e in list)
+            {
+                if (!(e is PropEnt_Merchant_Jonas) || e.IsNullInactiveDeadOrKnockedOut()) continue;
                 float d = (e.position - hero.position).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = e; }
             }

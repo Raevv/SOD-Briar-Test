@@ -337,14 +337,14 @@ namespace BriarMod
             T($" of the {Y("Bleed")} damage dealt. When a bleeding enemy dies, {Y("Briar")} {Y("restores")} {N(s.killHealPercent)}% of its remaining {Y("Bleed")} damage. " +
               $"{Y("Healing")} {Y("Briar")} gives herself is increased by up to ");
             E("healAmp", "P0");
-            T($", based on her missing {Y("Health")}.");
+            T($", based on her missing {Y("Health")}. {Y("Briar")} can never gain {Y("Shield")}, whatever its source.");
 
             var data = new SkillData { memory = "Briar's hunger feeds on blood.", configs = new List<SkillConfigData>() };
             data.configs.Add(new SkillConfigData
             {
                 name = "Crimson Curse",
                 description = n,
-                shortDescription = "Attacks and abilities make enemies bleed and heal Briar. Stronger healing at low Health."
+                shortDescription = "Attacks and abilities make enemies bleed and heal Briar. Stronger healing at low Health. Cannot gain Shield."
             });
             return data;
         }
