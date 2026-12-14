@@ -62,7 +62,7 @@ public class Ai_Briar_E : AbilityInstance
     private St_Briar_E _st;
     private float _start, _angle, _charge, _fireAt = -1f, _range, _missile;
     private int _heals, _level;
-    private bool _released, _fired, _full;
+    private bool _released, _fired, _full, _flashed;
     private Vector3 _origin, _dir;
     private readonly HashSet<Entity> _hit = new HashSet<Entity>();
 
@@ -97,7 +97,7 @@ public class Ai_Briar_E : AbilityInstance
         BriarEFx.OnChargeStart(_hero);
 
         _channel = channel.Get(this).SetInitialInfo(info)
-            .OnChargeFull(_ => BriarEFx.OnChargeFull(_hero))
+            .OnChargeFull(_ => { _flashed = true; BriarEFx.OnChargeFull(_hero); })
             .OnCast(c => Release(c.chargeAmount))
             .OnComplete(_ => Release(1f))        // 1 s elapsed (or after a recast: ignored, already released)
             .OnCancel(_ => Cancel("channel canceled"))
@@ -108,7 +108,7 @@ public class Ai_Briar_E : AbilityInstance
 
     private void ResetState()
     {
-        _released = _fired = _full = false;
+        _released = _fired = _full = _flashed = false;
         _fireAt = -1f; _missile = 0f; _heals = 0; _charge = 0f;
         _hit.Clear();
     }
@@ -161,6 +161,7 @@ public class Ai_Briar_E : AbilityInstance
         HealTicks(Time.time - _start);
         _full = charge >= 0.999f;
         _charge = _full ? 1f : Mathf.Clamp01(charge);
+        if (_full && !_flashed) { _flashed = true; BriarEFx.OnChargeFull(_hero); } // auto-release can come before the charge-full tick
         EndCharge();
         _fireAt = Time.time + Mathf.Max(0f, s.releaseCastTime);
         _hero.Control.Rotate(_angle, immediately: true);
