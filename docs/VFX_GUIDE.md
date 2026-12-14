@@ -215,7 +215,7 @@ Conversions générales : **distances ×0,01** (cm → m) · **X inversé** (pos
 - Écrit sous `Assets/Briar/VFX/` : `Textures/` (PNG copiés), `Generated/Materials`, `Generated/Meshes` (`.scb` convertis), `Generated/<a>_x_<b>.png` (textures multipliées), `Prefabs/<Effet>.prefab`, `VFX_Preview.unity`, `Bundle/` (copies pour le bundle + `briar_vfx_uv.txt` + `briar_vfx_manifest.txt`).
 
 ### 6.2 Lecture d'une fiche (`Sheet.Load`)
-Ligne par ligne dans le bloc : `clé: valeur` ; `#` en début de ligne ou ` #` dans la valeur = commentaire ; une ligne `emitter: <nom>` ouvre un émetteur, les lignes **indentées** qui suivent sont ses clés. En-tête reconnu : `effect`, `attach`, `anims`, `scale`. Les clés d'émetteur reconnues sont dans `BriarVfxBuild.EmitterKeys` ; une clé inconnue produit un **avertissement** `unknown key '…' ignored` (rien n'est ignoré en silence).
+Ligne par ligne dans le bloc : `clé: valeur` ; `#` en début de ligne ou ` #` dans la valeur = commentaire ; une ligne `emitter: <nom>` ouvre un émetteur, les lignes **indentées** qui suivent sont ses clés. En-tête reconnu : `effect`, `attach`, `anims`, `scale`, `speed`, `rootRotation` (2026-12-14 : pivot tourné, repère des missiles LoL). Les clés d'émetteur reconnues sont dans `BriarVfxBuild.EmitterKeys` ; une clé inconnue produit un **avertissement** `unknown key '…' ignored` (rien n'est ignoré en silence).
 Formats : nombres avec un point ; vecteurs séparés par des espaces ; courbes `t=a b c | t=a b c` ; aléas `x=0.3..1 y=0.7..1` (ou `0.5..1.5` sans axe).
 
 ### 6.3 Lancer
@@ -283,6 +283,12 @@ Modèle réel (W Blood Frenzy, 2026-12-13, `mods/Briar/BriarWVfx.cs`) : sort san
 - **Effet sur un os** (`attach: bone R_Hand`) : `Play(effet, os.position, os.rotation, os)` puis échelle divisée par `os.lossyScale`. Sur un os, la correction de lacet des maillages (`MeshYawFix`) ne vaut pas : `rotation: 0 180 0` dans la fiche.
 - **Vitesse d'attaque** : traînées de frénésie jouées à `main.simulationSpeed = attackSpeedMultiplier` (`BriarVfx.SetSpeed`) ; le défilement d'UV suit (il lit `ps.time`).
 - **Clip réellement joué** : `BriarAnimations.ConvertedFor(anim, clip)` (dernière conversion de l'animateur, avec la variante de frénésie). Reconvertir le clip sans l'animateur redonne le clip normal.
+
+Modèle réel (E Chilling Scream, 2026-12-14, `mods/Briar/BriarEFx.cs`) : charge, projectile, impacts.
+- **Effet qui suit une phase** (charge) : `Broadcast(effet, pos, rot, héros)` au début, puis `Broadcast("-" + effet, …, héros)` pour l'arrêter : chaque machine arrête l'émission des copies de cet effet sur cette entité (fondu, puis destruction 1 s après).
+- **Projectile** : `Broadcast(effet, origine, rotation, héros, vitesse, distance)` ; le message `BriarFxMessage` porte `speed` et `distance` (ajoutés le 2026-12-14 : le format change, l'hôte et les clients doivent avoir la même DLL, vérifié par `BriarNet`). Chaque machine crée un objet vide qui avance (`BriarWVfx.FxMover`) et y place l'effet ; à la fin de la distance, l'émission s'arrête. Le parent (`héros`) ne sert alors qu'aux sons.
+- **Repère des missiles LoL** : l'avant est l'axe **Y** LoL (décalages `y` = le long du trajet, `z` négatif = vers le haut) ; clé d'en-tête `rootRotation: 90 0 0` (émetteurs rangés sous un pivot tourné). Une fiche sans cette clé est inchangée (signature identique, vérifié le 2026-12-14).
+- **Même effet, autres sons** : nom `effet#étiquette` (ex. `Briar_Base_E_Mis_Tar#max`), voir `docs/SFX_GUIDE.md`.
 
 ### 8.3 Commandes console (touche `, Developer Mode)
 | Commande | Effet |
@@ -358,6 +364,11 @@ Traductions fréquentes : taille → `scale` (tout l'effet) ou `size` (un émett
 | `spawn: 0xee39916f` dans un premier jet | forme Legacy sans nom (hachage) | LolVfx la traite comme `VfxShapeLegacy` : `emitOffset` ajouté à `offset` |
 | Ruban LoL (`VfxPrimitiveArbitraryTrail`) dessiné comme des carrés | primitive non gérée | clé `trail: ribbon` (module Trails de Unity, ruban ; écrite par LolVfx depuis 2026-12-14) ; pas de défilement d’UV ni de flipbook sur le ruban |
 | Émetteur invisible alors que sa courbe de couleur va jusqu’à alpha 1 | `color` (constante LoL) à alpha 0 : le générateur la **multiplie** par la courbe, LoL l’ignore quand une courbe existe | mettre l’alpha de `color` à 1 dans la fiche (rubans de `Q_Tell`, 2026-12-14) |
+| Traînée de missile qui part vers l'arrière / sous le sol | repère des missiles LoL (avant = Y) | `rootRotation: 90 0 0` dans l'en-tête (2026-12-14, E) |
+| Rayons verticaux géants (`VfxPrimitiveRay` dessiné en quad de 12-15 m) | primitive non gérée | retirer l'émetteur (E `Mis_Collision_Tar`) ou l'approcher par un quad étiré court |
+| Émetteur `*_SubEmitter` / sans texture (`defaultcoloroverlifetime`) | sous-émetteurs LoL (`childParticleSetDefinition`), texture inexistante → carrés blancs | retirer l'émetteur |
+| `VfxPrimitiveAttachedMesh` (`AvatarMesh_*`) | LoL recolore le maillage du champion | retirer (non reproductible sans copie du maillage animé) |
+| Effet lié à un os de la tête dans LoL | repère de l'os inconnu (X ≈ avant pour la tête de Briar) | attache `caster` + `offset` à hauteur de bouche, vitesses X ramenées sur Z |
 | Effet « sur Briar » qui doit marquer la cible | `_Tell` = annonce **pour la cible** ; le script du sort LoL n’est pas extrait, l’attache est déduite | vérifier dans la scène (§7) ; l’animation (`animations/skin0.py`) ne donne que les effets d’animation, pas ceux du script |
 
 ---

@@ -74,10 +74,12 @@ namespace BriarMod
     [HarmonyPatch(typeof(UI_StarIcon), nameof(UI_StarIcon.Setup))]
     internal static class Patch_UI_StarIcon_Setup
     {
-        private static void Postfix(UI_StarIcon __instance, StarEffect s)
+        private static bool _dumped;
+        private static void Postfix(UI_StarIcon __instance, StarEffect s, bool isLocked, bool isIncompatible, bool isEquipped)
         {
             if (s == null || !s.GetType().Name.StartsWith(BriarLoadout.StarPrefix, System.StringComparison.Ordinal)) return;
-            try { SodLol.LolStarSetup.ShowFullColour(__instance, s); }
+            if (!_dumped) { _dumped = true; try { SodLol.LolStarSetup.DumpStarIcon(__instance, m => BriarLog.Info("StarIcon " + m)); } catch { } }
+            try { SodLol.LolStarSetup.ShowFullColour(__instance, s, -1f, isLocked, isIncompatible, isEquipped); }
             catch (System.Exception e) { BriarLog.Warn("star icon colour: " + e.Message); }
         }
     }
@@ -123,6 +125,7 @@ namespace BriarMod
             }
             if (!d.skills.ContainsKey(WKey)) { d.skills[WKey] = BuildWText(); if (!_injected.Contains(d.skills)) _injected.Add(d.skills); }
             EnsureRText(d); // R Certain Death (BriarR.cs)
+            if (BriarRegistry.EPrefab != null && !d.skills.ContainsKey(EKey)) { d.skills[EKey] = BuildEText(); if (!_injected.Contains(d.skills)) _injected.Add(d.skills); }
             if (d.skills.ContainsKey(QKey)) return;
             if (!d.skills.TryGetValue(QSourceKey, out SkillData src) || src == null) return;
             _qConfigCount = Mathf.Max(1, src.configs.Count); // one text per trigger config (same count as Chomp)
@@ -225,6 +228,48 @@ namespace BriarMod
             return data;
         }
 
+        // ------------------------------------------------------------ E Chilling Scream (common memory), 1 config
+        public const string EKey = "Briar_E";
+
+        public static void RefreshEText()
+        {
+            foreach (Dictionary<string, SkillData> skills in _injected)
+                if (skills != null && skills.ContainsKey(EKey)) skills[EKey] = BuildEText();
+        }
+
+        private static SkillData BuildEText()
+        {
+            BriarESettings s = BriarE.S;
+            string Y(string t) => "<color=yellow>" + t + "</color>";
+            string N(float v) => v.ToString("0.##");
+            var n = new List<LocaleNode>();
+            void T(string t) => n.Add(new LocaleNode { type = LocaleNodeType.Text, textData = t });
+            void E(string f, string fmt) => n.Add(Expr("St_Briar_E::" + f, fmt));
+            if (s.healthCostPercent > 0f) T($"Costs {N(s.healthCostPercent)}% of current {Y("Health")}. ");
+            T($"{Y("Briar")} charges a scream in the target direction for up to {N(s.chargeTime)} second(s), unable to move, attack or cast");
+            if (s.unstoppableWhileCharging) T($" but {Y("Unstoppable")}");
+            T($". While charging, she takes {N(s.damageReductionPercent)}% less damage and {Y("restores")} ");
+            E("eHealTick", "P1");
+            T($" of her maximum {Y("Health")} every {N(s.healInterval)} seconds. Cast again (or at full charge) to unleash the scream: " +
+              $"deals up to ");
+            E("eMaxDamage", "#,##0");
+            T($" {Y("magic damage")} (by charge) and {Y("slows")} enemies hit by {N(s.slowPercent)}% for {N(s.slowDuration)} seconds. " +
+              $"Range {N(s.rangeMin)} to {N(s.rangeMax)} m. At full charge, enemies are {Y("knocked back")}; those slammed into a wall take ");
+            E("eWallDamage", "#,##0");
+            T($" bonus {Y("magic damage")} and are {Y("stunned")} for {N(s.wallStunDuration)} seconds. Ends {Y("Blood Frenzy")}.");
+            var data = new SkillData { memory = "Briar lets out a chilling scream.", configs = new List<SkillConfigData>() };
+            for (int i = 0; i < _eConfigCount; i++)
+                data.configs.Add(new SkillConfigData
+                {
+                    name = "Chilling Scream", description = n,
+                    shortDescription = "Charge, heal and resist, then scream: magic damage and slow. Full charge: knockback, stun against walls."
+                });
+            return data;
+        }
+
+        private static int _eConfigCount = 1;
+        public static void SetEConfigCount(int n) => _eConfigCount = Mathf.Max(1, n);
+
         private static LocaleNode Expr(string key, string format) => new LocaleNode
         {
             type = LocaleNodeType.Expression,
@@ -237,7 +282,7 @@ namespace BriarMod
 
         public static void RemoveSkillTexts()
         {
-            foreach (Dictionary<string, SkillData> skills in _injected) { skills?.Remove(QKey); skills?.Remove(PKey); skills?.Remove(WKey); skills?.Remove(RKey); }
+            foreach (Dictionary<string, SkillData> skills in _injected) { skills?.Remove(QKey); skills?.Remove(PKey); skills?.Remove(WKey); skills?.Remove(RKey); skills?.Remove(EKey); }
             _injected.Clear();
             BriarLoadout.RemoveTexts(_injectedLoadout);
             _injectedLoadout.Clear();
@@ -310,7 +355,8 @@ namespace BriarMod
                     (typeof(St_Briar_P), "bleedTick"), (typeof(St_Briar_P), "bleedHeal"), (typeof(St_Briar_P), "healAmp"),
                     (typeof(St_Briar_Q), "qDamage"), (typeof(St_Briar_Q), "qArmorShred"), (typeof(St_Briar_Q), "qCooldown"),
                     (typeof(St_Briar_W), "wAttackSpeed"), (typeof(St_Briar_W), "wMoveSpeed"), (typeof(St_Briar_W), "wAttackDamage"),
-                    (typeof(St_Briar_W), "wSnackDamage"), (typeof(St_Briar_W), "wSnackHeal") })
+                    (typeof(St_Briar_W), "wSnackDamage"), (typeof(St_Briar_W), "wSnackHeal"),
+                    (typeof(St_Briar_E), "eMaxDamage"), (typeof(St_Briar_E), "eMinDamage"), (typeof(St_Briar_E), "eWallDamage"), (typeof(St_Briar_E), "eHealTick") })
                 {
                     var fi = type.GetField(f);
                     dict[type.Name + "::" + f] = new DewFieldInfo

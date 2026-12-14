@@ -64,3 +64,23 @@ r_onhit_var1|460152284/486288946/699304794.wav
 # Play_sfx_Briar_BriarR_buffactive_rampup / buffdeactive : début / fin de l'Hématomanie
 r_buff_rampup_var1|3901457737/987423007/804762565.wav
 r_buff_end_var1|4072401226/780825254/662968307.wav
+# E Chilling Scream : OnCast (début de la charge), EMisStrong_cast_charge (son de E_Charge_Up), EMis_missilecast (clip spell3_scream),
+# missilecast_small/large_self/other (cri, charge partielle/complète), EMis(Strong)_missilelaunch (sons des missiles E_mis/E_Mis_Max),
+# EMis(Strong)_OnHit (impact), EKnockback_buffcast (choc contre un mur, son de E_Mis_Collision_Tar)
+e_cast_var1|439754593/336405897/939574918.wav
+e_charge_var1|1091939249/359029221/733756885.wav
+e_charge_var2|1091939249/359029221/751954609.wav
+e_scream_var1|375044477/261100005/736091677.wav
+e_scream_small_self_var1|2990329022/343534020/484072403.wav
+e_scream_small_other_var1|1746877574/49239444/769049981.wav
+e_scream_large_self_var1|3195834998/746751556/37049188.wav
+e_scream_large_self_var2|3195834998/746751556/573088253.wav
+e_scream_large_self_var3|3195834998/746751556/984385668.wav
+e_scream_large_other_var1|1582340286/501358459/133637003.wav
+e_scream_large_other_var2|1582340286/501358459/242189065.wav
+e_scream_large_other_var3|1582340286/501358459/879257785.wav
+e_launch_var1|3811360857/265515041/507172420.wav
+e_launch_max_var1|1505478577/967348273/397557461.wav
+e_hit_var1|4198118010/716751658/506927118.wav
+e_hit_max_var1|1269301111/974389731/980012549.wav
+e_wall_var1|575698162/50151877/319889801.wav

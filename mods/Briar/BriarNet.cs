@@ -18,7 +18,7 @@ namespace BriarMod
     public struct BriarSyncMessage : NetworkMessage
     {
         public string build;
-        public string passive, q, w, r; // JSON of BriarPassiveSettings, BriarQSettings, BriarWSettings, BriarRSettings
+        public string passive, q, w, r, e; // JSON of BriarPassiveSettings, BriarQSettings, BriarWSettings, BriarRSettings, BriarESettings
     }
 
     internal static class BriarNet
@@ -35,11 +35,11 @@ namespace BriarMod
         {
             Writer<BriarSyncMessage>.write = (wr, m) =>
             {
-                wr.WriteString(m.build); wr.WriteString(m.passive); wr.WriteString(m.q); wr.WriteString(m.w); wr.WriteString(m.r);
+                wr.WriteString(m.build); wr.WriteString(m.passive); wr.WriteString(m.q); wr.WriteString(m.w); wr.WriteString(m.r); wr.WriteString(m.e);
             };
             Reader<BriarSyncMessage>.read = rd => new BriarSyncMessage
             {
-                build = rd.ReadString(), passive = rd.ReadString(), q = rd.ReadString(), w = rd.ReadString(), r = rd.ReadString()
+                build = rd.ReadString(), passive = rd.ReadString(), q = rd.ReadString(), w = rd.ReadString(), r = rd.ReadString(), e = rd.ReadString()
             };
         }
 
@@ -87,7 +87,8 @@ namespace BriarMod
                         passive = DewPersistence.ToJson(_mod.passive),
                         q = DewPersistence.ToJson(_mod.headRush),
                         w = DewPersistence.ToJson(_mod.bloodFrenzy),
-                        r = DewPersistence.ToJson(_mod.certainDeath)
+                        r = DewPersistence.ToJson(_mod.certainDeath),
+                        e = DewPersistence.ToJson(_mod.chillingScream)
                     });
                     _sent.Add(conn.connectionId);
                     BriarLog.Info($"Co-op: build and settings sent to client {conn.connectionId}");
@@ -113,6 +114,7 @@ namespace BriarMod
                 BriarQTuning.Apply((BriarQSettings)DewPersistence.FromJson(m.q, typeof(BriarQSettings)));
                 BriarW.Apply((BriarWSettings)DewPersistence.FromJson(m.w, typeof(BriarWSettings)));
                 BriarR.Apply((BriarRSettings)DewPersistence.FromJson(m.r, typeof(BriarRSettings)));
+                BriarE.Apply((BriarESettings)DewPersistence.FromJson(m.e, typeof(BriarESettings)));
                 UsingHostSettings = true;
                 BriarLog.Info("Co-op: using the host's settings (yours are kept on disk)");
             }
@@ -128,6 +130,7 @@ namespace BriarMod
             BriarQTuning.Apply(_mod.headRush);
             BriarW.Apply(_mod.bloodFrenzy);
             BriarR.Apply(_mod.certainDeath);
+            BriarE.Apply(_mod.chillingScream);
             BriarLog.Info("Co-op: back to your own settings");
         }
 

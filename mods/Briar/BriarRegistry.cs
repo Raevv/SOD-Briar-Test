@@ -37,6 +37,10 @@ namespace BriarMod
         public const string PName = "St_Briar_P";          // Identity: Crimson Curse (logic in BriarPassive.cs)
         public const string SourceW = "St_C_SwiftSlash";   // a common memory (forward dash), cloned for its settings
         public const string WName = "St_Briar_W";          // common memory: Blood Frenzy / Snack Attack (BriarW.cs)
+        public const string SourceETrigger = "St_E_StygianRush";  // a common memory with a charged cast (game ChargingChannel)
+        public const string SourceEInstance = "Ai_E_StygianRush";
+        public const string SourceETriggerFallback = "St_R_PrecisionShot", SourceEInstanceFallback = "Ai_R_PrecisionShot";
+        public const string EName = "St_Briar_E";          // common memory: Chilling Scream (BriarE.cs), given to Briar in E
 
         // Our own GUIDs (never real Addressables keys) and Mirror assetIds 0x42524900+ ("BRI").
         // Every player must use the same values: never renumber without bumping the mod version.
@@ -49,6 +53,9 @@ namespace BriarMod
         public const uint QInstanceAssetId = 0x42524906;
         public const uint PassiveAssetId = 0x42524907;
         public const uint WAssetId = 0x42524908;
+        // E: far from the star range (FirstStarAssetId 0x42524910 + n, stars are appended at the end).
+        public const uint ETriggerAssetId = 0x42524980;
+        public const uint EInstanceAssetId = 0x42524981;
 
         public static readonly Color MainColor = new Color(0.78f, 0.06f, 0.16f); // blood red
 
@@ -61,6 +68,10 @@ namespace BriarMod
         public static St_Briar_Q QPrefab { get; private set; }
         public static St_Briar_P PassivePrefab { get; private set; }
         public static St_Briar_W WPrefab { get; private set; }
+        public static St_Briar_E EPrefab { get; private set; }
+        public static DewAnimationClip EAnimCharge { get; private set; }
+        public static DewAnimationClip EAnimRelease { get; private set; }
+        public static DewAnimationClip EAnimReleaseMax { get; private set; }
         public static bool IsRegistered { get; private set; }
 
         private struct Entry { public string guid, name; public Type type; public uint assetId; public Object obj; }
@@ -92,7 +103,7 @@ namespace BriarMod
             if (IsRegistered) return;
             DewResourceDatabase db = DewResources.database;
 
-            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId, PassiveAssetId, WAssetId }.Concat(RAssetIds).Concat(BriarLoadout.AssetIds))
+            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId, PassiveAssetId, WAssetId, ETriggerAssetId, EInstanceAssetId }.Concat(RAssetIds).Concat(BriarLoadout.AssetIds))
             {
                 if (db.netObjectAssetIdToGuid.TryGetValue(id, out string taken) && !taken.StartsWith(GuidPrefix))
                     throw new InvalidOperationException($"Mirror assetId {id} already used by {taken}");
@@ -114,6 +125,8 @@ namespace BriarMod
             WPrefab = CreateW();
             try { RPrefab = CreateR(); } // R Certain Death (BriarR.cs): Briar keeps Vesper's R if it fails
             catch (Exception e) { RPrefab = null; BriarLog.Error("R Certain Death registration failed: Briar keeps Vesper's R", e); }
+            try { EPrefab = CreateE(); }
+            catch (Exception e) { EPrefab = null; BriarLog.Error("E Chilling Scream registration failed: Briar works without it", e); }
             // Loadout (BriarLoadout.cs, generic code in mods/Shared): Flash/Ghost, then the constellation stars.
             BriarLoadout.CreateSummoners(CloneAsType, Register);
             BriarLoadout.CreateStars(CloneAsType, Register);
@@ -134,6 +147,7 @@ namespace BriarMod
                 AddToTypeList("_allHeroSkills", typeof(St_Briar_R));
                 if (!db.excludedFromPoolObjects.Contains(BriarR.RName)) db.excludedFromPoolObjects.Add(BriarR.RName);
             }
+            if (EPrefab != null) AddToTypeList("_allSkills", typeof(St_Briar_E));
             foreach (Type t in new[] { typeof(St_Briar_Flash), typeof(St_Briar_Ghost) })
             {
                 AddToTypeList("_allSkills", t);
@@ -268,6 +282,112 @@ namespace BriarMod
             st.configs = configs.ToArray();
             Register(GuidPrefix + "w.trigger.v1", st.name, typeof(St_Briar_W), st.gameObject, WAssetId);
             return st;
+        }
+
+        // Common memory "Chilling Scream" (W or E slot, any Traveler; Briar gets it in E at the start of a run, BriarE.Tick):
+        // St_Briar_E + Ai_Briar_E, clones of the memory Stygian Rush (a charged cast run by the game's ChargingChannel).
+        // Our own DewAnimationClips (charge, release, full release) are registered by guid so the animation RPC finds them.
+        private static St_Briar_E CreateE()
+        {
+            AbilityInstance srcAi = DewResources.GetByShortTypeName<AbilityInstance>(SourceEInstance);
+            SkillTrigger srcSt = DewResources.GetByShortTypeName<SkillTrigger>(SourceETrigger);
+            if (srcAi == null || srcSt == null)
+            {
+                BriarLog.Warn($"E: {SourceETrigger}/{SourceEInstance} not found, using {SourceETriggerFallback}");
+                srcAi = DewResources.GetByShortTypeName<AbilityInstance>(SourceEInstanceFallback);
+                srcSt = DewResources.GetByShortTypeName<SkillTrigger>(SourceETriggerFallback);
+            }
+            Ai_Briar_E ai = CloneAs<Ai_Briar_E>(srcAi, typeof(AbilityInstance), EInstanceAssetId);
+            if (ai.channel == null) throw new InvalidOperationException($"{srcAi.GetType().Name} has no ChargingChannelData 'channel'");
+            BriarESettings s = BriarE.S;
+            ChargingChannelData ch = ai.channel;
+            BriarLog.Info($"Ai_Briar_E from {srcAi.GetType().Name}: channel chargeFull={ch.chargeFullDuration}s complete={ch.completeDuration}s canMove={ch.canMove} " +
+                          $"castMethod={ch.castMethod?.type} len={ch.castMethod?._length} width={ch.castMethod?._width}, chargeAnim={ch.chargeAnim?.name}, castAnim={ch.castAnim?.name}");
+
+            float releaseLen = BriarModel.Clip("Spell3_ScreamToIdle") != null ? BriarModel.Clip("Spell3_ScreamToIdle").length : 1.2f;
+            EAnimCharge = MakeAnimClip(BriarEFx.AnimCharge, ch.chargeAnim, Mathf.Max(0.1f, s.chargeTime), DewAnimationClip.OverrideWalkBehavior.Full);
+            EAnimRelease = MakeAnimClip(BriarEFx.AnimRelease, ch.castAnim ?? ch.completeAnim, releaseLen, DewAnimationClip.OverrideWalkBehavior.Full);
+            EAnimReleaseMax = MakeAnimClip(BriarEFx.AnimReleaseMax, ch.castAnim ?? ch.completeAnim, releaseLen, DewAnimationClip.OverrideWalkBehavior.Full);
+
+            // LoL Chilling Scream: no movement, can't be canceled, fixed direction (angleSpeedLimit ~0 freezes the aim),
+            // the indicator grows with the charge (Ai_Briar_E), recast or auto-release at the end of the charge.
+            ch.chargeFullDuration = Mathf.Max(0.05f, s.chargeTime);
+            ch.completeDuration = Mathf.Max(0.05f, s.chargeTime);
+            ch.canMove = false;
+            ch.selfSlowAmount = 0f;
+            ch.canCancel = false;
+            ch.completeWhenCast = true;
+            ch.showCastIndicator = true;
+            ch.showOnScreenTimer = false;
+            ch.setFillAmount = true;
+            ch.angleSpeedLimit = 0.001f;
+            ch.rotateForwardWhenCharging = ch.rotateForwardWhenCast = ch.rotateForwardWhenComplete = false;
+            ch.castOnButtonRelease = false;
+            ch.castDazeDuration = 0f;
+            ch.completeDazeDuration = 0f;
+            ch.chargeAnim = EAnimCharge;
+            ch.chargeFullAnim = ch.castAnim = ch.completeAnim = ch.cancelAnim = null; // release animation: BriarEFx.OnRelease
+            ch.chargeEffect = ch.chargeFullEffect = ch.castEffect = ch.completeEffect = ch.cancelEffect = null; // ours: BriarEFx
+            ch.castMethod = new CastMethodData { type = CastMethodType.Arrow, _length = s.rangeMin, _width = s.width };
+            var muted = new List<string>();
+            foreach (GameObject fx in new[] { ai.startEffect, ai.startEffectNoStop, ai.endEffect }.Where(g => g != null).Distinct())
+            {
+                foreach (DewAudioSource a in fx.GetComponentsInChildren<DewAudioSource>(true)) a.enabled = false;
+                muted.Add($"{fx.name}({BriarVfx.StripVisuals(fx)})");
+            }
+            Register(GuidPrefix + "e.instance.v1", ai.name, typeof(Ai_Briar_E), ai.gameObject, EInstanceAssetId);
+
+            St_Briar_E st = CloneAs<St_Briar_E>(srcSt, typeof(SkillTrigger), ETriggerAssetId);
+            st.rarity = Rarity.Rare;         // in the run pool for every Traveler, like Blood Frenzy
+            st.type = SkillType.Normal;
+            st.excludeFromPool = false;
+            FieldInfo mana = typeof(TriggerConfig).GetField("_manaCost", BindingFlags.Instance | BindingFlags.NonPublic);
+            Sprite icon = BriarModel.GetIcon("briare");
+            foreach (TriggerConfig c in st.configs)
+            {
+                c.spawnedInstanceRef = new AssetRef<AbilityInstance>(ai);
+                mana?.SetValue(c, 0f);         // LoL cost is Health (Ai_Briar_E)
+                c.castMethod = new CastMethodData { type = CastMethodType.Arrow, _length = s.rangeMin, _width = s.width };
+                c.startAnim = null;            // the channel plays the charge animation
+                c.endAnim = null;
+                if (c.effectOnCast != null) { foreach (DewAudioSource a in c.effectOnCast.GetComponentsInChildren<DewAudioSource>(true)) a.enabled = false; muted.Add($"{c.effectOnCast.name}({BriarVfx.StripVisuals(c.effectOnCast)})"); }
+                if (icon != null) c.triggerIcon = icon;
+            }
+            foreach (GameObject fx in new[] { st.startEffect, st.endEffect }.Where(g => g != null).Distinct())
+            {
+                foreach (DewAudioSource a in fx.GetComponentsInChildren<DewAudioSource>(true)) a.enabled = false;
+                muted.Add($"{fx.name}({BriarVfx.StripVisuals(fx)})");
+            }
+            BriarTexts.SetEConfigCount(st.configs.Length);
+            TriggerConfig c0 = st.configs[0];
+            BriarLog.Info($"St_Briar_E from {srcSt.GetType().Name}: {st.configs.Length} config(s), cooldown={c0.cooldownTime}s, charges={c0.maxCharges}, " +
+                          $"icon={(icon != null ? icon.name : "stock")}, stock FX off: {(muted.Count == 0 ? "none" : string.Join(", ", muted))}");
+            Register(GuidPrefix + "e.trigger.v1", st.name, typeof(St_Briar_E), st.gameObject, ETriggerAssetId);
+            return st;
+        }
+
+        // A DewAnimationClip of ours: the stock clip's entries for other heroes (Briar's are picked by BriarAnimations
+        // from the name), registered by guid (ILinkedByGuid.resourceId) for the animation RPC.
+        private static DewAnimationClip MakeAnimClip(string name, DewAnimationClip src, float duration, DewAnimationClip.OverrideWalkBehavior walk)
+        {
+            var c = ScriptableObject.CreateInstance<DewAnimationClip>();
+            c.name = name;
+            c.hideFlags = HideFlags.HideAndDontSave;
+            c.overrideWalk = walk;
+            c.overrideWalkNormalizedDuration = 1f;
+            c.hideWeaponOnHeroes = src == null || src.hideWeaponOnHeroes;
+            c.onlyUpperBody = false;
+            if (src != null && src.entries != null && src.entries.Length > 0)
+                c.entries = src.entries.Where(e => e != null).Select(e => new DewAnimationEntry { rawClip = e.rawClip, trimRange = e.trimRange, duration = duration, timeCurve = e.timeCurve }).ToArray();
+            if (c.entries == null || c.entries.Length == 0)
+            {
+                AnimationClip raw = BriarModel.Clip(name == BriarEFx.AnimCharge ? "Spell3_Windup" : "Spell3_ScreamToIdle");
+                c.entries = new[] { new DewAnimationEntry { rawClip = raw, trimRange = new Vector2(0f, raw != null ? raw.length : 1f), duration = duration } };
+            }
+            string guid = GuidPrefix + "anim." + name.ToLowerInvariant() + ".v1";
+            c.resourceId = guid;
+            Register(guid, name, typeof(DewAnimationClip), c, 0);
+            return c;
         }
 
         // Types looked up by name or guid only: never written to the type tables (which hold the stock type's own entry).
@@ -465,7 +585,7 @@ namespace BriarMod
             }
 
             // Hero skills: the lobby/loadout UI reads DewSave.profileMain.skills[<St_ type name>].
-            foreach (string skillName in new[] { QName, PName, WName, BriarR.RName, BriarLoadout.FlashName, BriarLoadout.GhostName })
+            foreach (string skillName in new[] { QName, PName, WName, BriarR.RName, EName, BriarLoadout.FlashName, BriarLoadout.GhostName })
             {
                 if (!p.skills.TryGetValue(skillName, out DewProfile.UnlockData s) || s == null)
                     p.skills[skillName] = s = new DewProfile.UnlockData();
@@ -514,6 +634,7 @@ namespace BriarMod
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_P))) { missing.Add("Dew._allSkills(P)"); AddToTypeList("_allSkills", typeof(St_Briar_P)); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_W))) { missing.Add("Dew._allSkills(W)"); AddToTypeList("_allSkills", typeof(St_Briar_W)); }
             if (RPrefab != null && !TypeList("_allSkills").Contains(typeof(St_Briar_R))) { missing.Add("Dew._allSkills(R)"); AddToTypeList("_allSkills", typeof(St_Briar_R)); AddToTypeList("_allHeroSkills", typeof(St_Briar_R)); }
+            if (EPrefab != null && !TypeList("_allSkills").Contains(typeof(St_Briar_E))) { missing.Add("Dew._allSkills(E)"); AddToTypeList("_allSkills", typeof(St_Briar_E)); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_Flash))) { missing.Add("Dew._allSkills(Flash)"); AddToTypeList("_allSkills", typeof(St_Briar_Flash)); AddToTypeList("_allSkills", typeof(St_Briar_Ghost)); }
             if (BriarLoadout.StarTypesMissing()) { missing.Add("Dew._allStarTypes"); BriarLoadout.ReaddStarTypes(); }
             if (BriarLoadout.EnsureProfile() > 0) missing.Add("profile.newStars");
@@ -573,7 +694,7 @@ namespace BriarMod
                 }
                 ClearByTypeCache();
                 try { AllHeroesField().RemoveAll(t => t.Name == HeroName); } catch { }
-                Func<Type, bool> ours = t => t.Name == QName || t.Name == PName || t.Name == WName || t.Name == BriarR.RName || t.Name == BriarLoadout.FlashName || t.Name == BriarLoadout.GhostName;
+                Func<Type, bool> ours = t => t.Name == QName || t.Name == PName || t.Name == WName || t.Name == BriarR.RName || t.Name == EName || t.Name == BriarLoadout.FlashName || t.Name == BriarLoadout.GhostName;
                 try { TypeList("_allSkills").RemoveAll(t => ours(t)); } catch { }
                 try { TypeList("_allHeroSkills").RemoveAll(t => ours(t)); } catch { }
                 db?.excludedFromPoolObjects.Remove(BriarLoadout.FlashName);
@@ -583,6 +704,7 @@ namespace BriarMod
                 db?.excludedFromPoolObjects.Remove(PName);
                 db?.excludedFromPoolObjects.Remove(WName);
                 db?.excludedFromPoolObjects.Remove(BriarR.RName);
+                db?.excludedFromPoolObjects.Remove(EName);
                 BriarTexts.RemoveSkillTexts();
             }
             catch (Exception e)
@@ -603,6 +725,9 @@ namespace BriarMod
             WPrefab = null;
             RPrefab = null;
             DestroyRAnims();
+            EPrefab = null;
+            foreach (DewAnimationClip c in new[] { EAnimCharge, EAnimRelease, EAnimReleaseMax }) if (c != null) Object.Destroy(c);
+            EAnimCharge = EAnimRelease = EAnimReleaseMax = null;
             if (IsRegistered) BriarLog.Info("Hero_Briar unregistered.");
             IsRegistered = false;
             // Profile entries are left alone: the game's own DewProfile.Validate drops unknown heroes.

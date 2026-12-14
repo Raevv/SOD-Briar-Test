@@ -37,6 +37,10 @@ Méthode validée sur les auto-attaques de Briar (2026-12-13, branche `feature/s
 - Les scripts `.ps1` avec accents doivent être en UTF-8 **avec BOM** (Windows PowerShell 5.1).
 - Les sons d’un sort ne sont pas forcément dans l’animation : `animations/skin0.py` (événements `SoundEventData` avec leur image) ne contient aucun son du Q ; ils viennent du script du sort (`OnCast`) ou d’un effet (`soundPersistentDefault` d’un `VfxSystemDefinitionData`). Un son de lancement se branche alors sur le début du clip (`OnAbilityClip`), un son d’effet sur l’effet (`FxSounds`).
 - Ne jamais versionner les `.wav`/`.wem`, `Assets/LoL/` ni les `.bundle` (assets Riot).
+- Vérifier les `.wav` avant le bundle (2026-12-14, E) : existence, taille, durée = (taille - 44) / octets par seconde (en-tête, octet 28), voies (octet 22), pic d'amplitude. Sans Python : `perl` (fourni avec Git Bash). Les versions `_self` de LoL sont en **stéréo** (l'import Unity les passe en mono).
+- Un même effet avec des sons différents (ex. impact normal / pleine charge du E) : nom d'effet suivi d'une étiquette, `Briar_Base_E_Mis_Tar#max` ; `BriarWVfx` ne joue que la partie avant `#`, `BriarSfx.FxSounds` lit le nom complet.
+- Sons « joueur / autres » de LoL (`_self` / `_other`) : écrire le groupe avec `_*` dans `FxSounds` ; `BriarSfx.OnFx` choisit `_self` si l'entité appartient au joueur local.
+- Un son de début de sort qui dure plus longtemps que la charge (`e_cast`, 3,56 s) n'est pas coupé quand la charge s'arrête plus tôt (LoL n'a pas d'événement `Stop_` pour lui).
 
 ## AJOUTER LES SONS D'UN SORT
 1. Trouver ses events dans `skin0.py` et leurs dossiers dans `docs/sfx/briar_sound_map.md` (sinon recalculer le FNV-1, §2).
