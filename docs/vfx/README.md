@@ -28,6 +28,13 @@ Animations d’attaque réellement jouées par le mod (`mods/Briar/BriarAnimatio
 | `W_Zone` (zone de chaque attaque de frénésie) | — | au sol : [W_Frenzy_AoE](Briar_Base_W_Frenzy_AoE.md) + [W_Frenzy_AoE_ChildParticle](Briar_Base_W_Frenzy_AoE_ChildParticle.md) ; ennemis secondaires : [W_AoE_Tar](Briar_Base_W_AoE_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-13) |
 | `W_Snack` (Snack Attack) | — | [W_Bite_Tar](Briar_Base_W_Bite_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-13) |
 | `Spell1_MidExit` (Q Head Rush) | — | lancement : [Q_Tell](Briar_Base_Q_Tell.md) (centre de la cible) ; impact : [Q_Tar](Briar_Base_Q_Tar.md) (au sol) + [Q_Chest_Tar](Briar_Base_Q_Chest_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-14) |
+| `Spell4_Cast` (R : coup de pied) | [R_cas](Briar_Base_R_cas.md), [R_Cas_GemShine](Briar_Base_R_Cas_GemShine.md), [R_Cas_Mis](Briar_Base_R_Cas_Mis.md) | — | 🔧 généré et contrôlé sur captures (2026-12-14) ; revue Unity et jeu à faire |
+| `R_Missile` (R : vol de l'hémolithe) | [R_Mis](Briar_Base_R_Mis.md) (sur le projectile) | fin de course : [R_Mis_Expire](Briar_Base_R_Mis_Expire.md) | 🔧 idem |
+| `R_Hit` (R : le projectile touche) | — | [R_Mis_Tar](Briar_Base_R_Mis_Tar.md), [R_warning](Briar_Base_R_warning.md), [R_Global_Warning](Briar_Base_R_Global_Warning.md) | 🔧 idem |
+| `Spell4_Transform` (R : transformation) | [R_Cas_Ignition](Briar_Base_R_Cas_Ignition.md), [R_Cas_Jets](Briar_Base_R_Cas_Jets.md), [R_EyeGlow](Briar_Base_R_EyeGlow.md) | — | 🔧 idem |
+| `Spell4_Dash` (R : bond) | [R_Cas_BackJets_BlastOff](Briar_Base_R_Cas_BackJets_BlastOff.md), [R_BackJets](Briar_Base_R_BackJets.md), [R_BackJets_ChildParticle](Briar_Base_R_BackJets_ChildParticle.md) | — | 🔧 idem |
+| `R_Land` (R : arrivée) | — | [R_AoE](Briar_Base_R_AoE.md) (au sol), [R_tar](Briar_Base_R_tar.md) | 🔧 idem |
+| `R_Mark` (R : Hématomanie) | — | [R_Berserk_Target](Briar_Base_R_Berserk_Target.md) en boucle sur la proie | 🔧 idem |
 
 Le champ `anims` de chaque fiche dit à quelle(s) animation(s) l’effet appartient. Si le mod joue un jour une
 autre animation d’attaque, on ajoute sa fiche (`tools/LolVfx`, ex. `BA_Swipe_03`) et le FX correspondant.

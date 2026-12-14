@@ -359,6 +359,10 @@ Traductions fréquentes : taille → `scale` (tout l'effet) ou `size` (un émett
 | Ruban LoL (`VfxPrimitiveArbitraryTrail`) dessiné comme des carrés | primitive non gérée | clé `trail: ribbon` (module Trails de Unity, ruban ; écrite par LolVfx depuis 2026-12-14) ; pas de défilement d’UV ni de flipbook sur le ruban |
 | Émetteur invisible alors que sa courbe de couleur va jusqu’à alpha 1 | `color` (constante LoL) à alpha 0 : le générateur la **multiplie** par la courbe, LoL l’ignore quand une courbe existe | mettre l’alpha de `color` à 1 dans la fiche (rubans de `Q_Tell`, 2026-12-14) |
 | Effet « sur Briar » qui doit marquer la cible | `_Tell` = annonce **pour la cible** ; le script du sort LoL n’est pas extrait, l’attache est déduite | vérifier dans la scène (§7) ; l’animation (`animations/skin0.py`) ne donne que les effets d’animation, pas ceux du script |
+| Grands carrés blancs opaques (R, 2026-12-14) | émetteurs de **distorsion** LoL (`Distort*`, texture blanche `briar_base_colorhold` + `distortionDefinition`) : ne servent qu'à déformer l'image | les retirer de la fiche (le générateur ne fait pas de distorsion) ; repérer aussi les fonds de fusion au sol (`generic_groundbaselayer`) |
+| Décalque au sol affiché au-dessus de la tête | `emitOffset` Legacy de 1 à 2,5 m sur un émetteur `ground: true` | ramener `offset` Y à 0,05 ; les effets d'un tir partent à la hauteur du projectile (~0,8 m, `StartPositionType.Center`) |
+| Marque qui doit durer tant qu'un état existe | `BriarVfx.Play` détruit l'effet après sa durée | rejouer l'effet tant qu'un objet existe (`BriarRFx.PlayMark` : petit composant posé sur la cible, détruit avec `Se_Briar_R_Mark`) |
+| Effet d'un projectile | — | `AddNetworkedEffect(projectile.effectOnFly, …)` : le jeu le joue sur chaque machine avec le projectile (R : `R_Mis`) |
 
 ---
 
