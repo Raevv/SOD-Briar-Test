@@ -417,6 +417,22 @@ namespace BriarMod
                 if (d < bestD) { bestD = d; best = e; }
             }
             handle.Return();
+            return best ?? FindJonas(hero, r);
+        }
+
+        // Jonas (the shop merchant, PropEnt_Merchant_Jonas) is not an enemy for the game (relation check above), but
+        // players can hit him: the frenzy attacks him when no real enemy is near. Allies (co-op players, summons) never.
+        private static Entity FindJonas(Hero hero, float r)
+        {
+            List<Entity> list = DewPhysics.OverlapCircleAllEntities(out var handle, hero.position, r);
+            Entity best = null; float bestD = float.MaxValue;
+            foreach (Entity e in list)
+            {
+                if (!(e is PropEnt_Merchant_Jonas) || e.IsNullInactiveDeadOrKnockedOut()) continue;
+                float d = (e.position - hero.position).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = e; }
+            }
+            handle.Return();
             return best;
         }
 
