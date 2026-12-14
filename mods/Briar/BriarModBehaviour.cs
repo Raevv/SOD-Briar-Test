@@ -125,6 +125,14 @@ namespace BriarMod
             BriarVfx.PlayOnHero(hero, effect);
         }
 
+        [ConsoleCommand("Briar: plays the Q Head Rush effects and sounds 2.5 m in front of your hero (local test)", "briar_q_fx")]
+        private void QFxCommand()
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null) { BriarLog.Warn("briar_q_fx: no hero (start a run first)"); return; }
+            StartCoroutine(BriarQFx.Test(hero));
+        }
+
         [ConsoleCommand("Briar: plays a full auto-attack sound (whoosh + 5 impact layers) 3 times on your hero (test)", "briar_sfx_test")]
         private void SfxTestCommand()
         {
