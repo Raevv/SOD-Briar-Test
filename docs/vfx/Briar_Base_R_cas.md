@@ -36,6 +36,7 @@ Durée totale estimée : **1.2 s**.
 - `scale: 1.25` d'emblée, comme les effets validés du Q, du W et des auto-attaques.
 - Émetteurs retirés (distorsion LoL : texture blanche qui ne sert qu'Ã  dÃ©former l'image, carrÃ© blanc opaque dans le gÃ©nÃ©rateur) : `Distortion_Scream`.
 - Décalques `Nebula_Smoke1` et `Projected` posés au sol (LoL les place à 1-2,5 m : plaque au-dessus de la tête sur la capture).
+- Hauteur des émetteurs ramenée de 1-1,5 m à 0,8 m (hauteur de départ du projectile) : anneaux en plaque au-dessus de la tête sur la capture.
 
 ## Historique des ajustements
 
@@ -69,7 +70,7 @@ emitter: shockwaves2
   rotation: -90 0 0
   velocity: 0 5 0
   drag: 0 1 0
-  offset: 0 1.5 0.25
+  offset: 0 0.8 0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   # texDiv 0.5 1 (< 1): not a flipbook, probably UV tiling; check visually (uvScale)
   uvScroll: 0=0.75 0
   uvScale: 0.5 1
@@ -96,7 +97,7 @@ emitter: Cast_Towards
   velocity: 1 20 1
   velocityRandom: x=-1..1 y=-0.1..1 z=-1..1
   drag: 4 2 4
-  offset: 0 1.3 0.25
+  offset: 0 0.8 0.25  # LoL y 1.3, lowered to the missile height (2026-12-14)
   spawn: sphere 0.05  # Box 10 0 0
 
 emitter: Cast_Towards1
@@ -119,7 +120,7 @@ emitter: Cast_Towards1
   velocity: 1 20 1
   velocityRandom: x=-1..1 y=0.5..1 z=-1..1
   drag: 4 2 4
-  offset: 0 1.3 0.25
+  offset: 0 0.8 0.25  # LoL y 1.3, lowered to the missile height (2026-12-14)
   spawn: sphere 0.05  # Box 10 0 0
 
 emitter: Projected
@@ -159,7 +160,7 @@ emitter: Spikes_Edge_Dark
   velocity: 0 9 0
   velocityRandom: x=-1..1 z=0.5..1
   drag: 4 4 4
-  offset: 0 1 0.25
+  offset: 0 0.8 0.25  # LoL y 1, lowered to the missile height (2026-12-14)
   spawn: sphere 0.05  # Box 10 0 0
   flipbook: 2 2 frames=3 random
   erosion: briar_base_r_erosionshapes01 curve 0.1=0 | 1=1
@@ -211,7 +212,7 @@ emitter: Spikes_Edge_Dark1
   velocity: 2.5 2.5 2.5
   velocityRandom: x=0.7..1.5
   drag: 4 4 4
-  offset: 0 1 0
+  offset: 0 0.8 0  # LoL y 1, lowered to the missile height (2026-12-14)
   spawn: cylinder 0
   flipbook: 2 2 frames=3 random
   erosion: briar_base_r_erosionshapes01 curve 0.1=0 | 1=1

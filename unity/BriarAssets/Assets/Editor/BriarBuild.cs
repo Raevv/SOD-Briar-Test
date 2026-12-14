@@ -51,6 +51,8 @@ public static class BriarBuild
         ("Attack1_A", false), ("Attack2_A", false), ("Attack3_A", false), ("Crit_A", false), ("Crit_B", false),
         ("Spell1_mid", false), ("spell1_short", false), ("Spell2", false), ("Spell3_blast", false), ("spell3_scream", false),
         ("spell4_cast_in", false), ("Spell4_Transform", false), ("KnockUp", false), ("Taunt", false), ("Laugh_Loop", true),
+        // R Certain Death: kick + follow-through, dash (loops until the arrival), arrival.
+        ("Spell4_Cast_torun0", false), ("spell4_dash_enter", true), ("spell4_dash_exit", false),
         // W Blood Frenzy: frenzied run (loop) and Snack Attack (recast).
         ("Run_Frenzya", true), ("Spell2_Attack", false),
     };

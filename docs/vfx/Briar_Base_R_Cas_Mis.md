@@ -58,6 +58,7 @@ Durée totale estimée : **2.4 s**.
 - Champs LoL non reproduits (`erosion`, sous-émetteurs, `worldAcceleration`) : voir `docs/VFX_GUIDE.md` §4 ; dissolution approchée par la courbe d'alpha.
 - `scale: 1.25` d'emblée, comme les effets validés du Q, du W et des auto-attaques.
 - Émetteurs retirés (distorsion LoL : texture blanche qui ne sert qu'Ã  dÃ©former l'image, carrÃ© blanc opaque dans le gÃ©nÃ©rateur) : `Distortion_Scream`, `Distort`.
+- Hauteur des émetteurs ramenée de 1-1,5 m à 0,8 m (hauteur de départ du projectile) : anneaux en plaque au-dessus de la tête sur la capture.
 
 ## Historique des ajustements
 
@@ -94,7 +95,7 @@ emitter: Sparks
   velocity: 1 1 20
   velocityRandom: x=-1..1 y=-0.1..1 z=-1..1
   drag: 4 2 4
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   spawn: sphere 0.1 radial
 
 emitter: windNoise_polar_add
@@ -111,7 +112,7 @@ emitter: windNoise_polar_add
   color: 1 1 1 1
   colorCurve: 0.0115=0 0 0 0 | 0.1621=1 1 1 1 | 1=1 1 1 0
   facing: local
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   uvScroll: -0.0102=0 1.5876 | 0.6012=0 2.2831 | 1.0051=0 3.6268
   uvScale: 2 0.5
   textureMult: briar_base_e_mouth_charge_alpha5
@@ -131,7 +132,7 @@ emitter: Sphere_DarkBG
   colorCurve: 0.5=1 1 1 1 | 1=1 1 1 0
   facing: local
   rotation: 90 0 0
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   uvOffset: 0 -0.6
   uvScroll: 0=0 -1
   uvScale: 2 0.5
@@ -153,7 +154,7 @@ emitter: Sphere_DarkBG1
   colorCurve: 0=1 1 1 1 | 0.2=1 1 1 1 | 0.4=0.8778 0.1071 0.1496 0
   facing: local
   rotation: 90 0 0
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   uvOffset: 0 -0.5
   uvScroll: 0=0 -1
   uvScale: 2 0.5
@@ -175,7 +176,7 @@ emitter: Sphere_DarkBG2
   colorCurve: 0=1 1 1 1 | 0.2=1 1 1 1 | 0.4=0.8778 0.1071 0.1496 0
   facing: local
   rotation: 90 0 0
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   uvOffset: 0 -0.5
   uvScroll: 0=0.2 -1
   uvScale: 1 0.5
@@ -197,7 +198,7 @@ emitter: Sphere_DarkBG3
   colorCurve: 0.3=1 1 1 1 | 0.5=1 1 1 0
   facing: local
   rotation: 90 0 0
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   uvOffset: 0 -0.6
   uvScroll: 0=0 -1
   uvScale: 3 0.5
@@ -222,7 +223,7 @@ emitter: Flash_BrightCore
   facing: local
   rotation: 1 0 0
   rotationRandom: x=0..360
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   flipbook: 2 2 frames=3 random
 
 emitter: Flash_Mid
@@ -243,7 +244,7 @@ emitter: Flash_Mid
   facing: local
   rotation: 1 0 0
   rotationRandom: x=0..360
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   flipbook: 2 2 frames=3 random
 
 emitter: Flash_BG
@@ -264,7 +265,7 @@ emitter: Flash_BG
   facing: local
   rotation: 1 0 0
   rotationRandom: x=0..360
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   flipbook: 2 2 frames=3 random
 
 emitter: Spikes_Edge_Dark
@@ -288,7 +289,7 @@ emitter: Spikes_Edge_Dark
   velocity: 2.5 2.5 2.5
   velocityRandom: x=0.7..1.5
   drag: 4 4 4
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   spawn: cylinder 0
   flipbook: 2 2 frames=3 random
   erosion: briar_base_r_erosionshapes01 curve 0.1=0 | 1=1
@@ -312,7 +313,7 @@ emitter: Flash
   facing: camera
   rotation: 1 0 0
   rotationRandom: x=0..360
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
 
 emitter: EnergyRing_Out
   shape: mesh briar_base_r_praxismesh
@@ -357,7 +358,7 @@ emitter: shockwaves
   velocity: 0 0 4
   velocityRandom: z=2..2
   drag: 0 1 4
-  offset: 0 1.5 -0.5
+  offset: 0 0.8 -0.5  # LoL y 1.5, lowered to the missile height (2026-12-14)
   # texDiv 0.5 1 (< 1): not a flipbook, probably UV tiling; check visually (uvScale)
   uvScroll: 0=0.75 0
   uvScale: 0.5 1
@@ -382,7 +383,7 @@ emitter: shockwaves1
   facing: local
   velocity: 0 0 12
   drag: 0 1 4
-  offset: 0 1.5 -0.5
+  offset: 0 0.8 -0.5  # LoL y 1.5, lowered to the missile height (2026-12-14)
   # texDiv 0.5 1 (< 1): not a flipbook, probably UV tiling; check visually (uvScale)
   uvScroll: 0=0.75 0
   uvScale: 0.5 1
@@ -407,7 +408,7 @@ emitter: shockwaves2
   facing: local
   velocity: 0 0 8
   drag: 0 1 4
-  offset: 0 1.5 -0.5
+  offset: 0 0.8 -0.5  # LoL y 1.5, lowered to the missile height (2026-12-14)
   # texDiv 0.5 1 (< 1): not a flipbook, probably UV tiling; check visually (uvScale)
   uvScroll: 0=0.75 0
   uvScale: 0.5 1
@@ -427,7 +428,7 @@ emitter: Flash_Vert_BG
   sizeCurve: 0=0 0 0 | 0.1=1 1 1 | 1=0 0 0
   color: 1 1 1 1
   facing: camera
-  offset: 0 1.5 -0.25  # Legacy emitOffset 0 150 -25
+  offset: 0 0.8 -0.25  # Legacy emitOffset 0 150 -25  # LoL y 1.5, lowered to the missile height (2026-12-14)
 
 emitter: Flash_Vert_FG
   shape: quad
@@ -442,7 +443,7 @@ emitter: Flash_Vert_FG
   sizeCurve: 0=0 0 0 | 0.1=0.8 0.8 0.8 | 1=0 0 0
   color: 1 1 1 1
   facing: camera
-  offset: 0 1.5 -0.25  # Legacy emitOffset 0 150 -25
+  offset: 0 0.8 -0.25  # Legacy emitOffset 0 150 -25  # LoL y 1.5, lowered to the missile height (2026-12-14)
 
 emitter: Flash_Hori_BG
   shape: quad
@@ -458,7 +459,7 @@ emitter: Flash_Hori_BG
   color: 1 1 1 1
   facing: camera
   rotation: 90 0 0
-  offset: 0 1.5 -0.35  # Legacy emitOffset 0 150 -35
+  offset: 0 0.8 -0.35  # Legacy emitOffset 0 150 -35  # LoL y 1.5, lowered to the missile height (2026-12-14)
 
 emitter: Flash_Hori_FG
   shape: quad
@@ -474,7 +475,7 @@ emitter: Flash_Hori_FG
   color: 1 1 1 1
   facing: camera
   rotation: 90 0 0
-  offset: 0 1.5 -0.35  # Legacy emitOffset 0 150 -35
+  offset: 0 0.8 -0.35  # Legacy emitOffset 0 150 -35  # LoL y 1.5, lowered to the missile height (2026-12-14)
 
 emitter: Cast_Towards
   shape: stretched
@@ -497,7 +498,7 @@ emitter: Cast_Towards
   velocity: 1 1 20
   velocityRandom: x=-1..1 y=-0.1..1 z=-1..1
   drag: 4 2 4
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   spawn: sphere 0.05  # Box 10 0 0
 
 emitter: Cast_Towards1
@@ -521,7 +522,7 @@ emitter: Cast_Towards1
   velocity: 1 20 1
   velocityRandom: x=-1..1 y=0.5..1 z=-1..1
   drag: 4 2 4
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   spawn: sphere 0.05  # Box 10 0 0
 
 emitter: Projected
@@ -554,7 +555,7 @@ emitter: GlowFlash
   color: 1 0.2 0.2127 0.4706
   colorCurve: 0=0 0 0 0 | 0.1125=1 1 1 1 | 0.45=1 1 1 1 | 0.998=0 0 1 0
   facing: camera
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
 
 emitter: Core_OverlayNoise
   shape: mesh briar_r_explosion_warpcenter
@@ -571,7 +572,7 @@ emitter: Core_OverlayNoise
   color: 0.9089 0.1089 0.1032 1
   colorCurve: 0.3=1 1 1 1 | 0.7=1 1 1 0
   facing: local
-  offset: 0 1.5 0
+  offset: 0 0.8 0  # LoL y 1.5, lowered to the missile height (2026-12-14)
   uvOffset: 0.5 0
   uvScroll: 0=0 -1 | 0.7=0 -0
   uvScale: 2 0.8
@@ -594,7 +595,7 @@ emitter: Core_Mid
   color: 0.69 0.42 0.45 1
   colorCurve: 0.2=1 1 1 1 | 0.7=1 1 1 0
   facing: local
-  offset: 0 1.5 0
+  offset: 0 0.8 0  # LoL y 1.5, lowered to the missile height (2026-12-14)
   uvOffset: 0.5 0
   uvScroll: 0=0 -1 | 0.7=0 -0
   uvScale: 2 0.8
@@ -619,7 +620,7 @@ emitter: Spikes_Edge_Dark1
   velocity: 0 0 -5
   velocityRandom: x=-1..1 z=0.5..1
   drag: 4 3 1
-  offset: 0 1.5 -0.25
+  offset: 0 0.8 -0.25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   flipbook: 2 2 frames=4 random
 
 emitter: Spikes_Edge_Dark2
@@ -643,7 +644,7 @@ emitter: Spikes_Edge_Dark2
   velocity: 6 0 -9
   velocityRandom: x=-1..1 z=0.5..1
   drag: 2 2 2
-  offset: 0 1.5 -0.25  # Legacy emitOffset 0 150 -25
+  offset: 0 0.8 -0.25  # Legacy emitOffset 0 150 -25  # LoL y 1.5, lowered to the missile height (2026-12-14)
   flipbook: 2 2 frames=3 random
   erosion: briar_base_r_erosionshapes01 curve 0.1=0 | 1=1
 
