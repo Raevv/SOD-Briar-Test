@@ -89,6 +89,7 @@ public static class BriarVfxBuild
         "lifetime", "lifetimeRandom", "linger", "size", "sizeRandom", "sizeCurve", "color", "colorRandom", "colorCurve",
         "facing", "rotation", "rotationRandom", "spin", "velocity", "velocityRandom", "drag", "acceleration", "offset", "spawn",
         "flipbook", "uvOffset", "uvScroll", "uvScale", "flipV", "wrap", "doubleSided", "erosion", "textureMult", "ground",
+        "trail",
     };
     // Keys copied from LoL for the record but not (fully) reproduced: no warning, see the sheet's notes.
     public static readonly HashSet<string> InfoOnlyKeys = new HashSet<string> { "linger", "acceleration", "erosion" };
@@ -410,8 +411,29 @@ public static class BriarVfxBuild
         r.receiveShadows = false;
         r.sharedMaterial = BuildMaterial(s, e, orderRank);
 
+        // --- trail (LoL VfxPrimitiveArbitraryTrail): the particles are joined into one ribbon, in birth order,
+        // drawn with the emitter's material; the particles themselves are not drawn. Width = particle size X.
+        // UV scrolling and flipbooks do not apply to the ribbon (texture stretched once along it).
+        bool trail = e.Get("trail") == "ribbon";
+        if (trail)
+        {
+            var tr = ps.trails;
+            tr.enabled = true;
+            tr.mode = ParticleSystemTrailMode.Ribbon;
+            tr.ribbonCount = 1;
+            tr.textureMode = ParticleSystemTrailTextureMode.Stretch;
+            tr.inheritParticleColor = true;
+            tr.sizeAffectsWidth = true;
+            tr.widthOverTrail = new ParticleSystem.MinMaxCurve(1f);
+            tr.dieWithParticles = true;
+            main.maxParticles = 1000;
+            r.renderMode = ParticleSystemRenderMode.None;
+            r.trailMaterial = r.sharedMaterial;
+            if (ps.textureSheetAnimation.enabled) { var t2 = ps.textureSheetAnimation; t2.enabled = false; }
+        }
+
         // --- UV scrolling (LoL particleUVScrollRate)
-        if (e.Has("uvScroll") || e.Has("uvOffset") || e.Has("uvScale") || e.Has("flipV"))
+        if (!trail && (e.Has("uvScroll") || e.Has("uvOffset") || e.Has("uvScale") || e.Has("flipV")))
         {
             var uv = go.AddComponent<BriarFxUvScroll>();
             float[] off = e.Has("uvOffset") ? Fs(e.Get("uvOffset")) : new[] { 0f, 0f };
