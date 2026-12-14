@@ -11,8 +11,13 @@
 //       ignored (ControlManager patches). Ends after the duration or when no enemy is left in the radius.
 //       Cast again = Snack Attack -> state 2.
 //   2 = Snack Attack pending: the next frenzied attack is empowered (bonus damage + % missing HP, heal % of the
-//       damage, animation Spell2_Attack) and ends the frenzy (setting).
+//       damage, animation Spell2_Attack). ONCE per Blood Frenzy cast: after it, back to 1 with config 1 locked (no
+//       charge, cooldown = frenzy time left); the frenzy goes on to its normal end (setting snackEndsFrenzy, off).
 // Frenzy end -> state 0, cooldown starts (LoL starts it when the frenzy ends).
+// Two INDEPENDENT server states per hero (HeroFrenzy): Blood Frenzy (W, 5 s) and Hematomania (R, until the prey
+// dies). Each has its own timer, rules and end; neither one changes the other. While at least one is active: forced
+// chase, Blood Frenzy's bonus and frenzied attacks, applied ONCE (level = highest of the two); Hematomania adds its
+// own bonus (armor, speed) and life steal. Chilling Scream (E) ends both (BriarW.End).
 // Animations (every machine, local): run = Run_Frenzya while frenzied, attacks = Attack1/2/3_Frenzy in turn,
 // crit = Crit_Frenzy, Snack = Spell2_Attack (BriarAnimations, BriarW.ClientTick).
 // Every number: BriarWSettings (mod settings menu). Co-op: frenzy chase is driven by the server; a remote
@@ -109,26 +114,26 @@ namespace BriarMod
         public float snackHealLevel1 = 24f;
         [LabelText("Soin : gain par niveau (%)")] [Description("LoL : +4 par rang (24 -> 40)")]
         public float snackHealPerLevel = 4f;
-        [LabelText("Snack Attack met fin à la frénésie")]
-        public bool snackEndsFrenzy = true;
+        [LabelText("Snack Attack met fin à la frénésie")] [Description("Faux (voulu) : Snack Attack une seule fois par lancement du W, la frénésie continue jusqu'à la fin de sa durée")]
+        public bool snackEndsFrenzy = false;
     }
 
-    // Who started a frenzy and its own rules. Blood Frenzy (W) builds one in TryStartFrenzy; Certain Death (R,
-    // BriarR.cs) builds another for its empowered frenzy, Hematomania: same frenzy code, other parameters.
+    // Parameters of one frenzy state. Blood Frenzy (W) builds one in TryStartFrenzy; Certain Death (R, BriarR.cs)
+    // builds another for Hematomania. The two states are independent: each has its own timer, rules and end.
     public sealed class FrenzySource
     {
         public string name = "Blood Frenzy";       // for the log
-        public SkillTrigger skill;                 // actor of the cleave damage, gets the essences' damage events
+        public SkillTrigger skill;                 // W memory or R: gets the essences' damage events, deals the cleave
         public System.Func<int> level;             // Blood Frenzy values (attack speed, damage...) at this level
         public float duration;                     // seconds; <= 0 = no time limit
         public float searchRadius;                 // nearest enemy within this radius
         public Entity priority;                    // attacked first, at any distance, while it can be attacked (R mark)
-        public bool endWithoutTarget = true;       // W: ends when no enemy is left; R: waits
+        public bool endWithoutTarget = true;       // W: ends when no enemy is left (only while Hematomania is off)
         public bool endWhenPriorityDies;           // R: the mark goes with its target
         public float idleTimeout;                  // > 0: ends after this long without a frenzied hit (safety, R)
         public float lifeSteal;                    // fraction of basic attack damage healed (R)
-        public System.Action<Hero, StatBonus> extraBonus; // fills a second bonus, refreshed every 0.5 s (R: armor, speed)
-        public System.Action<Hero, string> onEnd;  // called after the frenzy ended (R: mark, state)
+        public System.Action<Hero, StatBonus> extraBonus; // the state's own bonus, refreshed every 0.5 s (R: armor, speed)
+        public System.Action<Hero, string> onEnd;  // called after the state ended (R: mark, state)
         public bool isW => skill is St_Briar_W;
     }
 
@@ -137,19 +142,34 @@ namespace BriarMod
         public static BriarWSettings S = new BriarWSettings();
         public const int Ready = 0, Frenzy = 1, SnackPending = 2;
 
-        // w = the Blood Frenzy memory tied to this frenzy: the one that started it, or the one cast during Hematomania
-        // (LoL: no extra bonus, but Snack Attack can be used; both end with Hematomania).
-        private class State
+        // One frenzy state: Blood Frenzy (W) or Hematomania (R). Own timer, own rules, own end.
+        private sealed class FrenzyState
         {
-            public FrenzySource src; public St_Briar_W w; public float endTime; public Entity target;
-            public StatBonus bonus, extra; public System.Action<EventInfoDamage> onDeal; public float lastHit, nextRefresh;
+            public FrenzySource src; public St_Briar_W w; // w: the memory of a Blood Frenzy state
+            public float startTime, endTime, lastHit, nextRefresh;
+            public StatBonus extra;                       // the state's own bonus (R)
+            public bool snackUsed;                        // W: Snack Attack already used during this cast
+            public float TimeLeft => float.IsPositiveInfinity(endTime) ? float.PositiveInfinity : Mathf.Max(0f, endTime - Time.time);
+        }
+
+        // Per hero: both states, and what they share while AT LEAST ONE is active (applied once, never twice):
+        // Blood Frenzy's bonus (attack / move speed), frenzied attacks (damage, cleave), the forced chase.
+        private sealed class HeroFrenzy
+        {
+            public FrenzyState w, r;
+            public StatBonus bonus; public int bonusLevel;
+            public Entity target;
+            public System.Action<EventInfoDamage> onDeal;
+            public bool Any => w != null || r != null;
+            public FrenzyState Main => w ?? r; // skill credited with frenzied hits (essences, cleave)
         }
 
         // Essences socketed in the memory only see damage dealt by the memory itself (Gem: skill.ActorEvent_OnDealDamage).
         // Frenzied basic attacks belong to the attack ability, so while one hits (Patch_Actor_DoBasicAttackHit sets
         // this) its damage event is forwarded to the frenzy's skill: its essences proc on frenzy attacks.
         internal static SkillTrigger ForwardTo;
-        private static readonly Dictionary<Hero, State> Active = new Dictionary<Hero, State>();
+        private static readonly Dictionary<Hero, HeroFrenzy> Active = new Dictionary<Hero, HeroFrenzy>();
+        private static readonly List<Hero> TickList = new List<Hero>();
 
         public static void Apply(BriarWSettings settings)
         {
@@ -163,7 +183,8 @@ namespace BriarMod
             BriarTexts.RefreshWText();
             BriarLog.Info($"W settings: frenzy {S.frenzyDuration}s, radius {S.searchRadius}m, AS +{S.attackSpeedLevel1}%(+{S.attackSpeedPerLevel}), " +
                           $"MS +{S.moveSpeedLevel1}%(+{S.moveSpeedPerLevel}), dmg {S.attackDamageLevel1}%(+{S.attackDamagePerLevel}), cleave {S.cleaveRadius}m, " +
-                          $"cd {S.cooldownLevel1}({S.cooldownPerLevel:+0.##;-0.##}), snack {S.snackDamageLevel1}(+{S.snackDamagePerLevel}) +{S.snackMissingHpPercent}% missing HP, heal {S.snackHealLevel1}%(+{S.snackHealPerLevel})");
+                          $"cd {S.cooldownLevel1}({S.cooldownPerLevel:+0.##;-0.##}), snack {S.snackDamageLevel1}(+{S.snackDamagePerLevel}) +{S.snackMissingHpPercent}% missing HP, heal {S.snackHealLevel1}%(+{S.snackHealPerLevel}), " +
+                          $"snack ends frenzy: {S.snackEndsFrenzy}");
         }
 
         // The memory in the W or E slot (null if the hero doesn't have it).
@@ -177,8 +198,10 @@ namespace BriarMod
         public static bool IsFrenzied(Entity e) => StateOf(e) != Ready || BriarR.IsHematomania(e);
         // Attack animation mode (BriarAnimations): W state, else frenzy while in Hematomania.
         public static int AnimModeOf(Entity e) { int s = StateOf(e); return s != Ready ? s : BriarR.IsHematomania(e) ? Frenzy : Ready; }
+        // Server: at least one state / each state.
         public static bool IsActive(Hero hero) => hero != null && Active.ContainsKey(hero);
-        public static FrenzySource SourceOf(Hero hero) => hero != null && Active.TryGetValue(hero, out State st) ? st.src : null;
+        public static bool IsBloodFrenzyActive(Hero hero) => hero != null && Active.TryGetValue(hero, out HeroFrenzy f) && f.w != null;
+        public static bool IsHematomaniaActive(Hero hero) => hero != null && Active.TryGetValue(hero, out HeroFrenzy f) && f.r != null;
 
         // ---------------------------------------------------------------- server
 
@@ -193,7 +216,7 @@ namespace BriarMod
                 Vector3 dir = Quaternion.Euler(0f, info.angle, 0f) * Vector3.forward;
                 if (info.point != default) { Vector3 d = info.point - hero.position; d.y = 0f; if (d.sqrMagnitude > 0.01f) dir = d.normalized; }
                 Vector3 dest = hero.position + dir * S.dashDistance;
-                BriarLog.Info($"W Blood Frenzy cast (lvl {w.level}): dash {S.dashDistance}m");
+                BriarLog.Info($"W Blood Frenzy cast (lvl {w.level}): dash {S.dashDistance}m" + (IsHematomaniaActive(hero) ? " (during Hematomania)" : ""));
                 BriarWVfx.OnCast(hero);
                 if (S.dashDistance > 0.05f)
                 {
@@ -208,6 +231,9 @@ namespace BriarMod
             }
             else if (configIndex == Frenzy)
             {
+                FrenzyState st = Active.TryGetValue(hero, out HeroFrenzy hf) ? hf.w : null;
+                if (st == null || st.w != w) { BriarLog.Warn("W Snack Attack cast without a Blood Frenzy: ignored"); return; }
+                if (st.snackUsed) { LockSnack(w, st); BriarLog.Info("W Snack Attack already used during this Blood Frenzy: ignored"); return; }
                 w.currentConfigIndex = SnackPending;
                 BriarLog.Info("W Snack Attack: next frenzied attack is empowered");
             }
@@ -216,90 +242,124 @@ namespace BriarMod
         private static void TryStartFrenzy(Hero hero, St_Briar_W w)
         {
             if (hero.IsNullInactiveDeadOrKnockedOut() || w == null) return;
-            if (Active.TryGetValue(hero, out State cur))
-            {
-                // Blood Frenzy cast during Hematomania (R): no extra bonus, does not replace it, but Snack Attack can be
-                // used; the memory goes back to ready (and its cooldown starts) when Hematomania ends.
-                if (!cur.src.isW && cur.w == null)
-                {
-                    cur.w = w;
-                    w.SetCharge(Frenzy, 1);
-                    w.currentConfigIndex = Frenzy;
-                    w.fillAmount = 1f;
-                    BriarLog.Info($"W cast during {cur.src.name}: no extra bonus, Snack Attack available until it ends");
-                }
-                return;
-            }
-            Entity target = FindTarget(hero, null, null, S.searchRadius);
-            if (target == null) { BriarLog.Info("W: no enemy in range after the dash -> no frenzy"); StartCooldown(w); return; }
+            Active.TryGetValue(hero, out HeroFrenzy hf);
+            if (hf?.w != null) return; // already in Blood Frenzy (a cast in that state is a Snack Attack)
+            FrenzyState hemato = hf?.r;
+            Entity target = FindTarget(hero, null, hemato?.src.priority, S.searchRadius);
+            // Alone, Blood Frenzy needs an enemy nearby; during Hematomania it starts anyway (Hematomania drives the chase).
+            if (target == null && hemato == null) { BriarLog.Info("W: no enemy in range after the dash -> no frenzy"); StartCooldown(w); return; }
             St_Briar_W wRef = w;
             var src = new FrenzySource { name = "Blood Frenzy", skill = w, level = () => wRef != null ? wRef.level : 1, duration = S.frenzyDuration, searchRadius = S.searchRadius };
             if (StartFrenzy(hero, src, target))
             {
-                w.SetCharge(Frenzy, 1);
+                UnlockSnack(w);
                 w.currentConfigIndex = Frenzy;
                 w.fillAmount = 1f;
             }
         }
 
-        // Starts a frenzy on the server (W, or R's Hematomania). A frenzy already running: W never replaces one;
-        // R replaces Blood Frenzy (LoL: "gaining Hematomania while Blood Frenzy is active overrides it").
+        // Starts a state on the server: Blood Frenzy (src.isW) or Hematomania. Each state is independent: starting one
+        // never changes the other's timer. A second Hematomania replaces the first; a second Blood Frenzy is refused.
         public static bool StartFrenzy(Hero hero, FrenzySource src, Entity firstTarget)
         {
             if (hero.IsNullInactiveDeadOrKnockedOut() || src == null || src.skill == null) return false;
-            if (Active.TryGetValue(hero, out State old))
+            if (Active.TryGetValue(hero, out HeroFrenzy hf))
             {
-                if (src.isW) return false;
-                End(hero, "replaced by " + src.name);
+                if (src.isW && hf.w != null) return false;
+                if (!src.isW && hf.r != null) EndState(hero, false, "replaced by a new " + src.name);
             }
-            int lvl = Mathf.Max(1, src.level != null ? src.level() : 1);
-            var st = new State
+            if (!Active.TryGetValue(hero, out hf)) { hf = new HeroFrenzy(); Active[hero] = hf; }
+            var st = new FrenzyState
             {
-                src = src, w = src.skill as St_Briar_W, target = firstTarget, lastHit = Time.time,
+                src = src, w = src.skill as St_Briar_W, startTime = Time.time, lastHit = Time.time, nextRefresh = Time.time + 0.5f,
                 endTime = src.duration > 0f ? Time.time + src.duration : float.PositiveInfinity
             };
-            st.bonus = new StatBonus
-            {
-                attackSpeedPercentage = St_Briar_W.wAttackSpeed.GetValue(lvl, hero) * 100f,
-                movementSpeedPercentage = St_Briar_W.wMoveSpeed.GetValue(lvl, hero) * 100f
-            };
-            hero.Status.AddStatBonus(st.bonus);
             if (src.extraBonus != null)
             {
                 st.extra = new StatBonus();
                 src.extraBonus(hero, st.extra);
                 hero.Status.AddStatBonus(st.extra);
             }
-            SkillTrigger fwd = src.skill;
-            Hero h = hero;
-            st.onDeal = info =>
+            if (src.isW) hf.w = st; else hf.r = st;
+            RefreshShared(hero, hf);
+            // Hematomania: its prey at once. Blood Frenzy: its target, unless Hematomania already drives the chase.
+            if (firstTarget != null && (!src.isW || hf.r == null || hf.target == null))
             {
-                if (ForwardTo != fwd || fwd == null) return; // only frenzied basic attacks (set by the hit patch)
-                fwd.ActorEvent_OnDealDamage?.Invoke(info);
-                if (src.lifeSteal > 0f && info.damage.amount > 0f && !h.IsNullInactiveDeadOrKnockedOut())
-                    fwd.Heal(info.damage.amount * src.lifeSteal).Dispatch(h); // life steal (R), amplified by the passive
-            };
-            hero.ActorEvent_OnDealDamage += st.onDeal;
-            Active[hero] = st;
-            if (firstTarget != null) hero.Control.Attack(firstTarget, true);
-            BriarLog.Info($"{src.name} frenzy start (lvl {lvl}) on {(firstTarget != null ? firstTarget.GetType().Name : "nothing")}: AS +{st.bonus.attackSpeedPercentage:0}%, " +
-                          $"MS +{st.bonus.movementSpeedPercentage + (st.extra != null ? st.extra.movementSpeedPercentage : 0f):0}%" +
-                          (st.extra != null ? $", armor +{st.extra.armorFlat:0}" : "") + (src.lifeSteal > 0f ? $", life steal {src.lifeSteal * 100f:0}%" : "") +
-                          $", {(src.duration > 0f ? src.duration + "s" : "no time limit")}");
+                hf.target = firstTarget;
+                hero.Control.Attack(firstTarget, true);
+            }
+            FrenzyState other = src.isW ? hf.r : hf.w;
+            BriarLog.Info($"{src.name} start (lvl {LevelOf(st)}) on {(firstTarget != null ? firstTarget.GetType().Name : "nothing")}: " +
+                          $"{(src.duration > 0f ? src.duration + "s" : "no time limit")}" +
+                          (st.extra != null ? $", own bonus: armor +{st.extra.armorFlat:0}, MS +{st.extra.movementSpeedPercentage:0}%" : "") +
+                          (src.lifeSteal > 0f ? $", life steal {src.lifeSteal * 100f:0}%" : "") +
+                          $" | shared Blood Frenzy bonus (lvl {hf.bonusLevel}): AS +{hf.bonus.attackSpeedPercentage:0}%, MS +{hf.bonus.movementSpeedPercentage:0}%" +
+                          (other != null ? $" | {other.src.name} also active ({TimeText(other)}), untouched" : ""));
             return true;
         }
 
+        // Blood Frenzy's bonus, applied once while at least one state is active, at the highest level of the two;
+        // the damage hook (essences, life steal).
+        private static void RefreshShared(Hero hero, HeroFrenzy hf)
+        {
+            int lvl = Mathf.Max(hf.w != null ? LevelOf(hf.w) : 1, hf.r != null ? LevelOf(hf.r) : 1);
+            if (hf.bonus == null || lvl != hf.bonusLevel)
+            {
+                if (hf.bonus != null) hero.Status.RemoveStatBonus(hf.bonus);
+                hf.bonus = new StatBonus
+                {
+                    attackSpeedPercentage = St_Briar_W.wAttackSpeed.GetValue(lvl, hero) * 100f,
+                    movementSpeedPercentage = St_Briar_W.wMoveSpeed.GetValue(lvl, hero) * 100f
+                };
+                hf.bonusLevel = lvl;
+                hero.Status.AddStatBonus(hf.bonus);
+            }
+            if (hf.onDeal == null)
+            {
+                Hero h = hero;
+                hf.onDeal = info => OnFrenzyDeal(h, info);
+                hero.ActorEvent_OnDealDamage += hf.onDeal;
+            }
+        }
+
+        private static void OnFrenzyDeal(Hero h, EventInfoDamage info)
+        {
+            if (ForwardTo == null || !Active.TryGetValue(h, out HeroFrenzy hf) || ForwardTo != hf.Main?.src.skill) return; // frenzied basic attacks only
+            ForwardTo.ActorEvent_OnDealDamage?.Invoke(info);
+            FrenzyState r = hf.r; // Hematomania's life steal, amplified by the passive
+            if (r != null && r.src.lifeSteal > 0f && info.damage.amount > 0f && !h.IsNullInactiveDeadOrKnockedOut())
+                r.src.skill.Heal(info.damage.amount * r.src.lifeSteal).Dispatch(h);
+        }
+
+        // Ends both states (Chilling Scream, death, unload).
         public static void End(Hero hero, string why)
         {
-            if (hero == null || !Active.TryGetValue(hero, out State st)) return;
-            Active.Remove(hero);
-            if (st.bonus != null) hero.Status.RemoveStatBonus(st.bonus);
+            EndState(hero, true, why);
+            EndState(hero, false, why);
+        }
+        public static void EndBloodFrenzy(Hero hero, string why) => EndState(hero, true, why);
+        public static void EndHematomania(Hero hero, string why) => EndState(hero, false, why);
+
+        // Ends ONE state; the other one, if any, goes on unchanged (same timer, same rules).
+        private static void EndState(Hero hero, bool isW, string why)
+        {
+            if (hero == null || !Active.TryGetValue(hero, out HeroFrenzy hf)) return;
+            FrenzyState st = isW ? hf.w : hf.r;
+            if (st == null) return;
+            if (isW) hf.w = null; else hf.r = null;
             if (st.extra != null) hero.Status.RemoveStatBonus(st.extra);
-            if (st.onDeal != null) hero.ActorEvent_OnDealDamage -= st.onDeal;
-            if (!hero.IsNullInactiveDeadOrKnockedOut()) hero.Control.Attack(null, false);
-            // W's own frenzy, or W cast during Hematomania: back to ready, cooldown starts (LoL: when the frenzy ends).
-            if (st.w != null && (st.src.isW || st.w.currentConfigIndex != Ready)) { st.w.fillAmount = 0f; st.w.currentConfigIndex = Ready; StartCooldown(st.w); }
-            BriarLog.Info($"{st.src.name} frenzy end ({why})");
+            // Blood Frenzy: memory back to ready, cooldown starts (LoL: when the frenzy ends).
+            if (isW && st.w != null) { st.w.fillAmount = 0f; st.w.currentConfigIndex = Ready; StartCooldown(st.w); }
+            if (!hf.Any)
+            {
+                Active.Remove(hero);
+                if (hf.bonus != null) hero.Status.RemoveStatBonus(hf.bonus);
+                if (hf.onDeal != null) hero.ActorEvent_OnDealDamage -= hf.onDeal;
+                if (!hero.IsNullInactiveDeadOrKnockedOut()) hero.Control.Attack(null, false);
+            }
+            else RefreshShared(hero, hf);
+            BriarLog.Info($"{st.src.name} end ({why}) after {Time.time - st.startTime:0.0}s" +
+                          (hf.Any ? $" | {hf.Main.src.name} goes on ({TimeText(hf.Main)})" : " | no frenzy left"));
             try { st.src.onEnd?.Invoke(hero, why); }
             catch (System.Exception e) { BriarLog.Error("frenzy end callback failed", e); }
         }
@@ -314,6 +374,21 @@ namespace BriarMod
         {
             w.SetCooldownTime(Ready, 0f);
             w.SetCharge(Ready, 1);
+        }
+
+        // Snack Attack = config 1 of the memory. Used once: no charge left, and a cooldown as long as the Blood Frenzy
+        // so the game does not give the charge back (synced: the button shows it). Next Blood Frenzy cast: unlocked.
+        private static void LockSnack(St_Briar_W w, FrenzyState st)
+        {
+            float left = float.IsPositiveInfinity(st.TimeLeft) ? 999f : st.TimeLeft + 0.5f;
+            w.SetCooldownTime(Frenzy, Mathf.Max(0.5f, left), scaled: false);
+            w.SetCharge(Frenzy, 0);
+        }
+
+        private static void UnlockSnack(St_Briar_W w)
+        {
+            w.SetCooldownTime(Frenzy, 0f, scaled: false);
+            w.SetCharge(Frenzy, 1);
         }
 
         // A marked target (R) that can be attacked: any distance.
@@ -349,35 +424,60 @@ namespace BriarMod
         {
             if (!NetworkServer.active) { Active.Clear(); return; }
             if (Active.Count == 0) return;
-            List<Hero> end = null; List<string> why = null;
-            foreach (KeyValuePair<Hero, State> kv in Active)
+            TickList.Clear();
+            TickList.AddRange(Active.Keys);
+            foreach (Hero hero in TickList)
             {
-                Hero hero = kv.Key; State st = kv.Value; FrenzySource src = st.src;
-                string reason = null;
-                if (hero == null || hero.IsNullInactiveDeadOrKnockedOut()) reason = "hero gone";
-                else if (src.isW ? WOf(hero) != st.w : (st.w != null && WOf(hero) != st.w) || !BriarR.Owns(hero, src.skill)) reason = "skill changed";
-                else if (Time.time >= st.endTime) reason = "duration";
-                else if (src.endWhenPriorityDies && (src.priority == null || src.priority.IsNullInactiveDeadOrKnockedOut())) reason = "mark gone";
-                else if (src.idleTimeout > 0f && Time.time - st.lastHit > src.idleTimeout) reason = $"no hit for {src.idleTimeout:0}s";
-                else
+                if (!Active.TryGetValue(hero, out HeroFrenzy hf)) continue;
+                if (hero == null || hero.IsNullInactiveDeadOrKnockedOut()) { End(hero, "hero gone"); Active.Remove(hero); continue; }
+
+                // Blood Frenzy (W): its own timer.
+                FrenzyState st = hf.w;
+                if (st != null)
                 {
-                    if (src.isW && st.w != null) st.w.fillAmount = Mathf.Clamp01((st.endTime - Time.time) / Mathf.Max(0.01f, src.duration)); // golden ring = time left (synced)
-                    if (st.extra != null && Time.time >= st.nextRefresh) // R: armor follows the attack damage
+                    string why = WOf(hero) != st.w ? "skill changed" : Time.time >= st.endTime ? "duration" : null;
+                    if (why != null) EndState(hero, true, why);
+                    else
+                    {
+                        st.w.fillAmount = Mathf.Clamp01(st.TimeLeft / Mathf.Max(0.01f, st.src.duration)); // golden ring = time left (synced)
+                        if (st.snackUsed && st.w.currentConfigIndex == Frenzy && st.w.currentCharges[Frenzy] > 0) LockSnack(st.w, st); // safety
+                    }
+                }
+
+                // Hematomania (R): its own rules.
+                st = hf.r;
+                if (st != null)
+                {
+                    FrenzySource src = st.src;
+                    string why = null;
+                    if (!BriarR.Owns(hero, src.skill)) why = "skill changed";
+                    else if (Time.time >= st.endTime) why = "duration";
+                    else if (src.endWhenPriorityDies && (src.priority == null || src.priority.IsNullInactiveDeadOrKnockedOut())) why = "mark gone";
+                    else if (src.idleTimeout > 0f && Time.time - st.lastHit > src.idleTimeout) why = $"no hit for {src.idleTimeout:0}s";
+                    if (why != null) EndState(hero, false, why);
+                    else if (st.extra != null && Time.time >= st.nextRefresh) // armor follows the attack damage
                     {
                         st.nextRefresh = Time.time + 0.5f;
                         src.extraBonus(hero, st.extra);
                     }
-                    Entity t = FindTarget(hero, st.target, src.priority, src.searchRadius);
-                    if (t == null) { if (src.endWithoutTarget) reason = "no target"; }
-                    else if (t != st.target || hero.Control.attackTarget != t)
-                    {
-                        st.target = t;
-                        hero.Control.Attack(t, true);
-                    }
                 }
-                if (reason != null) { (end ??= new List<Hero>()).Add(hero); (why ??= new List<string>()).Add(reason); }
+
+                // Shared forced chase, while at least one state is active.
+                if (!Active.TryGetValue(hero, out hf)) continue;
+                Entity priority = hf.r?.src.priority;
+                float radius = Mathf.Max(hf.w != null ? hf.w.src.searchRadius : 0f, hf.r != null ? hf.r.src.searchRadius : 0f);
+                Entity t = FindTarget(hero, hf.target, priority, radius);
+                if (t == null)
+                {
+                    // Blood Frenzy alone ends without an enemy nearby; with Hematomania, only its own timer ends it.
+                    if (hf.r == null && hf.w != null && hf.w.src.endWithoutTarget) EndState(hero, true, "no target");
+                }
+                else if (t != hf.target || hero.Control.attackTarget != t)
+                {
+                    hf.target = t;
+                    hero.Control.Attack(t, true);
+                }
             }
-            if (end != null) for (int i = 0; i < end.Count; i++) End(end[i], why[i]);
         }
 
         public static void Clear()
@@ -387,26 +487,28 @@ namespace BriarMod
             Active.Clear();
         }
 
-        // Called by Ai_Briar_Attack.OnHit on the server, before the hit is dealt. Returns the damage multiplier.
-        private static int LevelOf(State st) => Mathf.Max(1, st.src.level != null ? st.src.level() : 1);
+        private static int LevelOf(FrenzyState st) => Mathf.Max(1, st.src.level != null ? st.src.level() : 1);
 
+        // Called by Patch_Actor_DoBasicAttackHit on the server, before the hit is dealt. Returns the damage multiplier
+        // (Blood Frenzy's, once, even when both states are active).
         public static float BeforeAttackHit(Entity caster, bool isMain)
         {
-            if (!(caster is Hero hero) || !Active.TryGetValue(hero, out State st)) return 1f;
-            return St_Briar_W.wAttackDamage.GetValue(LevelOf(st), hero);
+            if (!(caster is Hero hero) || !Active.TryGetValue(hero, out HeroFrenzy hf)) return 1f;
+            return St_Briar_W.wAttackDamage.GetValue(hf.bonusLevel, hero);
         }
 
         // The skill that gets the essences' damage events of a frenzied hit (null = not frenzied on the server).
-        public static SkillTrigger ForwardTarget(Entity e) => e is Hero h && Active.TryGetValue(h, out State st) ? st.src.skill : null;
+        public static SkillTrigger ForwardTarget(Entity e) => e is Hero h && Active.TryGetValue(h, out HeroFrenzy hf) ? hf.Main?.src.skill : null;
 
         // After the main hit of a frenzied attack: cleave (no bleed), then Snack Attack if pending.
         public static void AfterAttackHit(Entity caster, Entity target, bool isMain)
         {
-            if (!isMain || !(caster is Hero hero) || !Active.TryGetValue(hero, out State st)) return;
-            st.lastHit = Time.time;
-            SkillTrigger actor = st.src.skill;
+            if (!isMain || !(caster is Hero hero) || !Active.TryGetValue(hero, out HeroFrenzy hf)) return;
+            if (hf.w != null) hf.w.lastHit = Time.time;
+            if (hf.r != null) hf.r.lastHit = Time.time;
+            SkillTrigger actor = hf.Main?.src.skill;
             if (actor == null) return;
-            float mult = St_Briar_W.wAttackDamage.GetValue(LevelOf(st), hero);
+            float mult = St_Briar_W.wAttackDamage.GetValue(hf.bonusLevel, hero);
             float attackDmg = hero.Status.attackDamage * mult;
             BriarWVfx.OnZone(hero, target);
 
@@ -429,7 +531,8 @@ namespace BriarMod
                 if (n > 0) BriarLog.Info($"W cleave: {n} enemies around {target.GetType().Name}, {attackDmg:0} dmg each");
             }
 
-            St_Briar_W w = st.w;
+            FrenzyState ws = hf.w;
+            St_Briar_W w = ws?.w;
             if (w != null && w.currentConfigIndex == SnackPending)
             {
                 float flat = St_Briar_W.wSnackDamage.GetValue(w.level, hero);
@@ -443,11 +546,49 @@ namespace BriarMod
                 float heal = (attackDmg + bonus) * St_Briar_W.wSnackHeal.GetValue(w.level, hero);
                 if (heal > 0f) w.Heal(heal).Dispatch(hero);
                 BriarWVfx.OnSnack(hero, target);
-                BriarLog.Info($"W Snack Attack on {target.GetType().Name}: attack ~{attackDmg:0} + bonus {bonus:0} (missing HP part {missPart:0}), heal {heal:0}");
-                if (!S.snackEndsFrenzy) w.currentConfigIndex = Frenzy;
-                else if (st.src.isW) End(hero, "snack attack");
-                else { w.fillAmount = 0f; w.currentConfigIndex = Ready; StartCooldown(w); st.w = null; } // Hematomania goes on (R)
+                ws.snackUsed = true;
+                BriarLog.Info($"W Snack Attack on {target.GetType().Name}: attack ~{attackDmg:0} + bonus {bonus:0} (missing HP part {missPart:0}), heal {heal:0}" +
+                              (S.snackEndsFrenzy ? "" : $"; used for this cast, Blood Frenzy goes on ({TimeText(ws)})"));
+                if (S.snackEndsFrenzy) EndState(hero, true, "snack attack");
+                else { w.currentConfigIndex = Frenzy; LockSnack(w, ws); }
             }
+        }
+
+        private static string TimeText(FrenzyState st)
+        {
+            if (st == null) return "off";
+            if (!float.IsPositiveInfinity(st.endTime)) return $"{st.TimeLeft:0.0}s left";
+            string s = st.src.endWhenPriorityDies ? "until the prey dies" : "no time limit";
+            if (st.src.idleTimeout > 0f) s += $", idle {Time.time - st.lastHit:0.0}/{st.src.idleTimeout:0}s";
+            return s;
+        }
+
+        // Live state of both states (briar_frenzy). Host: exact server values; co-op client: from the synced states.
+        public static string FrenzyStatus(Hero hero)
+        {
+            if (hero == null) return "no hero";
+            St_Briar_W w = WOf(hero);
+            St_Briar_R r = BriarR.ROf(hero);
+            bool server = NetworkServer.active;
+            HeroFrenzy hf = server && Active.TryGetValue(hero, out HeroFrenzy f) ? f : null;
+            string wPart;
+            if (w == null) wPart = "Blood Frenzy (W): no memory";
+            else if (server ? hf?.w == null : w.currentConfigIndex == Ready) wPart = $"Blood Frenzy (W): off (cd {w.currentUnscaledCooldownTimes[Ready]:0.0}s)";
+            else
+            {
+                string left = server ? TimeText(hf.w) : $"~{w.fillAmount * S.frenzyDuration:0.0}s left";
+                string snack = w.currentConfigIndex == SnackPending ? "PENDING (next hit)"
+                    : (server ? hf.w.snackUsed : w.currentCharges[Frenzy] == 0) ? "USED" : "available";
+                wPart = $"Blood Frenzy (W): ON, {left}, Snack Attack {snack}";
+            }
+            string rPart;
+            if (r == null) rPart = "Hematomania (R): no Certain Death";
+            else if (!(server ? hf?.r != null : BriarR.IsHematomania(hero))) rPart = $"Hematomania (R): off (R state {r.currentConfigIndex})";
+            else rPart = "Hematomania (R): ON, " + (server ? TimeText(hf.r) + $", prey {(hf.r.src.priority != null ? hf.r.src.priority.GetType().Name : "none")}" : "time known by the host");
+            string shared = hf != null
+                ? $"chase {(hf.target != null ? hf.target.GetType().Name : "none")}, BF bonus lvl {hf.bonusLevel}"
+                : server ? "no chase" : "client view";
+            return $"{wPart} | {rPart} | {shared} | AS {hero.Status.attackSpeedMultiplier:0.00}x MS {hero.Status.movementSpeedMultiplier:0.00}x armor {hero.Status.armor:0.#}";
         }
 
         public static string Describe()
@@ -455,11 +596,7 @@ namespace BriarMod
             Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
             St_Briar_W w = WOf(hero);
             if (w == null) return hero == null ? "no hero" : $"no Blood Frenzy (W={hero.Skill?.W?.GetType().Name}, E={hero.Skill?.E?.GetType().Name}; briar_w_give)";
-            var sb = new StringBuilder($"W lvl {w.level} state={w.currentConfigIndex} charges=[{string.Join(",", w.currentCharges)}] " +
-                                       $"cd={w.currentUnscaledCooldownTimes[0]:0.0}s AS={hero.Status.attackSpeedMultiplier:0.00}x MS={hero.Status.movementSpeedMultiplier:0.00}x");
-            if (Active.TryGetValue(hero, out State st))
-                sb.Append($" | {st.src.name} frenzy {(float.IsInfinity(st.endTime) ? "no limit" : Mathf.Max(0f, st.endTime - Time.time).ToString("0.0") + "s left")}, target={(st.target != null ? st.target.GetType().Name : "none")}, controlTarget={(hero.Control.attackTarget != null ? hero.Control.attackTarget.GetType().Name : "none")}");
-            return sb.ToString();
+            return $"W lvl {w.level} state={w.currentConfigIndex} charges=[{string.Join(",", w.currentCharges)}] cd={w.currentUnscaledCooldownTimes[0]:0.0}s | " + FrenzyStatus(hero);
         }
 
         // ---------------------------------------------------------------- every machine: frenzied run animation
