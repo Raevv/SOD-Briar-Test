@@ -186,6 +186,13 @@ namespace BriarMod
         {
             { BriarWVfx.Cast, new[] { "w_cast_jump" } },
             { BriarQFx.ChestTar, new[] { BriarQFx.ImpactSound } }, // Q impact (LoL: sound of Briar_Base_Q_Tar)
+            // E Chilling Scream (docs/sfx/briar_sound_map.md). "_*" = "_self" for your own Briar, "_other" for another player's.
+            { BriarEFx.ChargeUp, new[] { "e_cast", "e_charge" } },                          // start of the charge (OnCast + charge sound of E_Charge_Up)
+            { BriarEFx.Missile, new[] { "e_scream", "e_scream_small_*", "e_launch" } },      // release, partial charge
+            { BriarEFx.MissileMax, new[] { "e_scream", "e_scream_large_*", "e_launch_max" } }, // release, full charge
+            { BriarEFx.HitTar, new[] { "e_hit" } },
+            { BriarEFx.HitTar + BriarEFx.MaxTag, new[] { "e_hit_max" } },
+            { BriarEFx.Wall, new[] { "e_wall" } },                                           // knocked into a wall
         };
 
         // W Blood Frenzy: when Briar turns frenzied (synced W state, seen by BriarW.ClientTick on every machine):
@@ -204,8 +211,9 @@ namespace BriarMod
         public static void OnFx(string effect, Entity parent)
         {
             if (parent == null || Groups.Count == 0 || !FxSounds.TryGetValue(effect, out string[] groups)) return;
-            foreach (string g in groups) PlayOn(parent, g);
-            if (_fxLogs++ < 6) BriarLog.Info($"SFX {string.Join(" + ", groups)} with {effect}");
+            bool self = ContextOf(parent) == EffectOwnerContext.Self;
+            foreach (string g in groups) PlayOn(parent, g.EndsWith("_*") ? g.Substring(0, g.Length - 1) + (self ? "self" : "other") : g);
+            if (_fxLogs++ < 16) BriarLog.Info($"SFX {string.Join(" + ", groups)} with {effect}");
         }
         private static int _fxLogs;
 
