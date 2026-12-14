@@ -74,10 +74,12 @@ namespace BriarMod
     [HarmonyPatch(typeof(UI_StarIcon), nameof(UI_StarIcon.Setup))]
     internal static class Patch_UI_StarIcon_Setup
     {
-        private static void Postfix(UI_StarIcon __instance, StarEffect s)
+        private static bool _dumped;
+        private static void Postfix(UI_StarIcon __instance, StarEffect s, bool isLocked, bool isIncompatible, bool isEquipped)
         {
             if (s == null || !s.GetType().Name.StartsWith(BriarLoadout.StarPrefix, System.StringComparison.Ordinal)) return;
-            try { SodLol.LolStarSetup.ShowFullColour(__instance, s); }
+            if (!_dumped) { _dumped = true; try { SodLol.LolStarSetup.DumpStarIcon(__instance, m => BriarLog.Info("StarIcon " + m)); } catch { } }
+            try { SodLol.LolStarSetup.ShowFullColour(__instance, s, -1f, isLocked, isIncompatible, isEquipped); }
             catch (System.Exception e) { BriarLog.Warn("star icon colour: " + e.Message); }
         }
     }

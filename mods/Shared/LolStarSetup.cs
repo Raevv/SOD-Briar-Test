@@ -81,16 +81,78 @@ namespace SodLol
         // The game tints star icons with the tab colour (made for its white glyphs): our full-colour LoL icons
         // turn reddish. Call after UI_StarIcon.Setup: full colour (white tint) on the bright parts, the dark
         // background of a locked star is kept. Same idea as richie's mods.
-        public static void ShowFullColour(UI_StarIcon ui, StarEffect s)
+        // The level fill (iconFill and anything under iconFillMask: the game's glow, made for white glyphs) covered
+        // the whole icon once the star was at max level: it is now a light translucent veil (FillAlpha) over the
+        // icon, which is drawn in full colour underneath (iconBg), dimmed while the star has no level.
+        public const float FillAlpha = 0.28f;
+        public const float UnboughtBrightness = 0.5f;
+
+        public static void ShowFullColour(UI_StarIcon ui, StarEffect s, float fill = -1f, bool locked = false,
+            bool incompatible = false, bool equipped = false)
         {
             if (ui == null || s == null || s.starIcon == null) return;
-            foreach (UnityEngine.UI.Image img in new[] { ui.iconFillMask, ui.iconFill, ui.iconBg })
+            if (fill < 0f && ui.iconFillMask != null) fill = ui.iconFillMask.fillAmount;
+
+            // Fill layers: same sprite, translucent white veil (the mask itself only shapes them if it is a Mask).
+            var mask = ui.iconFillMask != null ? ui.iconFillMask.GetComponent<UnityEngine.UI.Mask>() : null;
+            if (ui.iconFillMask != null)
             {
-                if (img == null) continue;
-                img.sprite = s.starIcon;
-                Color c = img.color;
-                if (Mathf.Max(c.r, Mathf.Max(c.g, c.b)) > 0.22f) img.color = new Color(1f, 1f, 1f, c.a);
+                ui.iconFillMask.sprite = s.starIcon;
+                if (mask == null || mask.showMaskGraphic) SetVeil(ui.iconFillMask);
+                foreach (UnityEngine.UI.Image img in ui.iconFillMask.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+                {
+                    if (img == ui.iconFillMask || IsStatusOverlay(ui, img)) continue;
+                    if (img.sprite == null || img == ui.iconFill) img.sprite = s.starIcon;
+                    SetVeil(img);
+                }
             }
+            if (ui.iconFill != null) { ui.iconFill.sprite = s.starIcon; SetVeil(ui.iconFill); }
+
+            // The icon itself, full colour.
+            if (ui.iconBg != null)
+            {
+                ui.iconBg.sprite = s.starIcon;
+                float v = locked ? 0.25f : fill > 1e-5f ? 1f : UnboughtBrightness;
+                if (incompatible && !equipped) v *= 0.35f;
+                ui.iconBg.color = new Color(v, v, v, 1f);
+            }
+        }
+
+        private static void SetVeil(UnityEngine.UI.Image img)
+        {
+            img.color = new Color(1f, 1f, 1f, FillAlpha);
+        }
+
+        private static bool IsStatusOverlay(UI_StarIcon ui, UnityEngine.UI.Image img)
+        {
+            foreach (GameObject go in new[] { ui.lockedObject, ui.skillObject, ui.incompatibleObject, ui.equippedObject, ui.skillLockObject })
+                if (go != null && img.transform.IsChildOf(go.transform)) return true;
+            return false;
+        }
+
+        // Debug: the star icon's hierarchy (images, sprites, colours, materials, masks) in the log.
+        public static void DumpStarIcon(UI_StarIcon ui, Action<string> log)
+        {
+            if (ui == null) return;
+            Transform root = ui.transform.parent != null ? ui.transform.parent : ui.transform;
+            void Walk(Transform t, string indent)
+            {
+                var sb = new System.Text.StringBuilder(indent + t.name + (t.gameObject.activeSelf ? "" : " (inactive)"));
+                foreach (Component c in t.GetComponents<Component>())
+                {
+                    if (c == null || c is Transform) continue;
+                    sb.Append(" [" + c.GetType().Name);
+                    if (c is UnityEngine.UI.Image im)
+                        sb.Append(" sprite=" + (im.sprite != null ? im.sprite.name : "-") + " col=" + im.color + " type=" + im.type
+                            + " fill=" + im.fillAmount.ToString("0.00") + " mat=" + (im.material != null ? im.material.name + "/" + im.material.shader.name : "-")
+                            + " en=" + im.enabled + (im == ui.iconFill ? " =iconFill" : im == ui.iconFillMask ? " =iconFillMask" : im == ui.iconBg ? " =iconBg" : ""));
+                    if (c is UnityEngine.UI.Mask m) sb.Append(" showGraphic=" + m.showMaskGraphic);
+                    sb.Append("]");
+                }
+                log(sb.ToString());
+                foreach (Transform ch in t) Walk(ch, indent + "  ");
+            }
+            Walk(root, "");
         }
 
         public static void UnloadIcons()
