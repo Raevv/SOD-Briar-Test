@@ -370,6 +370,10 @@ Traductions fréquentes : taille → `scale` (tout l'effet) ou `size` (un émett
 | `VfxPrimitiveAttachedMesh` (`AvatarMesh_*`) | LoL recolore le maillage du champion | retirer (non reproductible sans copie du maillage animé) |
 | Effet lié à un os de la tête dans LoL | repère de l'os inconnu (X ≈ avant pour la tête de Briar) | attache `caster` + `offset` à hauteur de bouche, vitesses X ramenées sur Z |
 | Effet « sur Briar » qui doit marquer la cible | `_Tell` = annonce **pour la cible** ; le script du sort LoL n’est pas extrait, l’attache est déduite | vérifier dans la scène (§7) ; l’animation (`animations/skin0.py`) ne donne que les effets d’animation, pas ceux du script |
+| Grands carrés blancs opaques (R, 2026-12-14) | émetteurs de **distorsion** LoL (`Distort*`, texture blanche `briar_base_colorhold` + `distortionDefinition`) : ne servent qu'à déformer l'image | les retirer de la fiche (le générateur ne fait pas de distorsion) ; repérer aussi les fonds de fusion au sol (`generic_groundbaselayer`) |
+| Décalque au sol affiché au-dessus de la tête | `emitOffset` Legacy de 1 à 2,5 m sur un émetteur `ground: true` | ramener `offset` Y à 0,05 ; les effets d'un tir partent à la hauteur du projectile (~0,8 m, `StartPositionType.Center`) |
+| Marque qui doit durer tant qu'un état existe | `BriarVfx.Play` détruit l'effet après sa durée | rejouer l'effet tant qu'un objet existe (`BriarRFx.PlayMark` : petit composant posé sur la cible, détruit avec `Se_Briar_R_Mark`) |
+| Effet d'un projectile | — | `AddNetworkedEffect(projectile.effectOnFly, …)` : le jeu le joue sur chaque machine avec le projectile (R : `R_Mis`) |
 
 ---
 

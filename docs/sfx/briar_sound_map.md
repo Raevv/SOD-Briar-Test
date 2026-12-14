@@ -132,3 +132,19 @@ Non utilisés : `Stop_sfx_Briar_BriarEMis_missilelaunch` / `Stop_..._missilelaun
 | `Play_sfx_Briar_Recall3D_winddown` | 3253688096 | 905076622/804271558 (2.1s) |
 | `Play_sfx_Briar_Respawn3D_buffactivate` | 3622343873 | 156635828/804271558 (2.1s) |
 | `Play_sfx_Briar_Taunt3D_buffactivate` | 3453156257 | 872240225/796974254 (3.88s) |
+
+## R Certain Death (utilisés par le mod, 2026-12-14)
+
+Moments : clips de l'animation du R (`BriarRFx.OnAbilityClipSound`, chaque machine) ou effets envoyés par l'hôte (`BriarSfx.FxSounds`). Tous les fichiers vérifiés (présents, non vides, durées = table ci-dessus).
+
+| Groupe | Event | Moment |
+|---|---|---|
+| `r_cast` | `Play_sfx_Briar_BriarR_OnCast` | début du temps de lancement (clip `spell4_cast_in`) |
+| `r_missile_cast`, `r_missile_launch` | `..._BriarR_OnMissileCast`, `..._OnMissileLaunch` | coup de pied (clip `Spell4_Cast_torun0`) |
+| `r_warning_a`, `r_warning_b` | `..._BriarR_cast_warning` (2 conteneurs = 2 couches) | coup de pied (LoL : avertissement global après le temps de lancement) |
+| `r_hit_other` + `r_victim` | `..._BriarR_hit_other`, `..._BriarRVictim_OnBuffActivate` | le projectile touche la proie (avec `R_Mis_Tar`) ; `r_hit_self` est dans le bundle mais pas utilisé (version entendue par la victime dans LoL) |
+| `r_cast2_a`, `r_cast2_b` | `..._BriarRSelf_cast2` (2 couches) | transformation (clip `Spell4_Transform`) |
+| `r_oml2` | `..._BriarRSelf_oml2` | départ du bond (clip `spell4_dash_enter`) |
+| `r_onhit` | `..._BriarR_OnHit` | explosion à l'arrivée (avec `R_tar`) |
+| `r_buff_rampup` (+ `w_frenzy_chains`) | `..._BriarR_buffactive_rampup` | début de l'Hématomanie (`BriarW.ClientTick` → `BriarSfx.OnFrenzyChange(isR)`) |
+| `r_buff_end` (+ `w_frenzy_end`) | `..._BriarR_buffdeactive` | fin de l'Hématomanie |

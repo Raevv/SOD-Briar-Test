@@ -1,7 +1,7 @@
 # Suivi : R de Briar, Certain Death (travail autonome du 2026-12-14)
 
 Relire ce fichier en cas de perte de contexte. Branche : `feature/briar-r` (créée depuis `main` 602a4d0, qui contient le W ; arbre propre, aucun stash).
-**Interrompu par la limite d'utilisation. État : WIP, NE COMPILE PAS ENCORE. Rien n'a été déployé** (le jeu a toujours l'ancienne version du mod).
+**Terminé le 2026-12-14** : voir `docs/reports/briar_r_REPORT.md` (E + R déployés depuis `test/briar-e-r`, test de chargement OK).
 
 ## Fait
 - Branche créée et poussée ; texte exact du R relevé (`docs/spells/briar_r_lol.md`).
