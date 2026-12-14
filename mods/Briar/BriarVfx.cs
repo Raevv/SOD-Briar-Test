@@ -359,6 +359,59 @@ namespace BriarMod
         }
     }
 
+    // Effect that vanishes at once when the game stops it (DewEffect.Stop calls every IEffectComponent), instead of
+    // letting its live particles finish (the R missile's gem lives 10 s): it leaves its moving parent where it is,
+    // shrinks to zero over `duration`, then clears its particles and goes back under its parent (or is destroyed
+    // with nothing left to go back to). Particles use Hierarchy scaling (generator), so the transform scale shrinks them.
+    internal class FxShrinkOnStop : MonoBehaviour, IEffectComponent
+    {
+        public float duration = 0.2f;
+        private Vector3 _scale = Vector3.one;
+        private Transform _parent;
+        private Vector3 _localPos;
+        private Quaternion _localRot;
+        private float _t = -1f;
+
+        public bool isPlaying => _t >= 0f;
+
+        public void Play()
+        {
+            if (_t >= 0f) Restore();
+        }
+
+        public void Stop()
+        {
+            if (_t >= 0f || !isActiveAndEnabled) return;
+            _scale = transform.localScale;
+            _parent = transform.parent;
+            _localPos = transform.localPosition;
+            _localRot = transform.localRotation;
+            transform.SetParent(null, true); // stays at the hit point; survives the projectile
+            _t = 0f;
+        }
+
+        private void Update()
+        {
+            if (_t < 0f) return;
+            _t += Time.deltaTime;
+            float k = Mathf.Clamp01(_t / Mathf.Max(0.01f, duration));
+            transform.localScale = _scale * (1f - k * k); // ease-in: slow start, then gone
+            if (k < 1f) return;
+            foreach (ParticleSystem ps in GetComponentsInChildren<ParticleSystem>(true)) ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            Restore();
+        }
+
+        private void Restore()
+        {
+            _t = -1f;
+            if (_parent == null) { Object.Destroy(gameObject); return; }
+            transform.SetParent(_parent, false);
+            transform.localPosition = _localPos;
+            transform.localRotation = _localRot;
+            transform.localScale = _scale;
+        }
+    }
+
     // Runtime twin of the Unity project's BriarFxUvScroll: scrolls the UVs of a per-instance copy of the particle mesh.
     internal class FxUvScroll : MonoBehaviour
     {

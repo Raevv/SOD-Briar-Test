@@ -58,6 +58,7 @@ Durée totale estimée : **50.5 s**.
 |---|---|---|
 | 2026-12-14 | Version initiale (valeurs LoL converties) | — |
 | 2026-12-14 | « Le projectile pointe vers le ciel au lieu de la cible » | `rootRotation: 90 0 0` (repère des missiles LoL, comme le E) ; décalages `z` des émetteurs non posés au sol -1 (sinon la gemme passait 1,25 m sous le projectile) ; décalques au sol gardés à plat par le générateur |
+| 2026-12-14 | « Réduis le projectile à 0,70x et fais-le disparaître dès qu’il touche, en rétrécissant » | `scale: 1.25` → `0.875` (×0,70) ; dans le mod, `FxShrinkOnStop` (0,2 s) : à l’impact l’effet se détache du projectile, rétrécit à zéro puis est effacé (avant, la gemme de 10 s de vie restait sur place) |
 
 ## Données (lues par le générateur Unity)
 
@@ -65,7 +66,7 @@ Durée totale estimée : **50.5 s**.
 effect: Briar_Base_R_Mis
 attach: caster
 anims: R_Missile
-scale: 1.25
+scale: 0.875                   # 1.25 x 0.70 (2026-12-14 : projectile trop gros)
 rootRotation: 90 0 0          # repère des missiles LoL (avant = Y LoL) -> avant = +Z ; la gemme pointait vers le ciel
 
 emitter: Missile
