@@ -57,6 +57,7 @@ Durée totale estimée : **50.5 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-14 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-14 | « Réduis le projectile à 0,70x et fais-le disparaître dès qu’il touche, en rétrécissant » | `scale: 1.25` → `0.875` (×0,70) ; dans le mod, `FxShrinkOnStop` (0,2 s) : à l’impact l’effet se détache du projectile, rétrécit à zéro puis est effacé (avant, la gemme de 10 s de vie restait sur place) |
 
 ## Données (lues par le générateur Unity)
 
@@ -64,7 +65,7 @@ Durée totale estimée : **50.5 s**.
 effect: Briar_Base_R_Mis
 attach: caster
 anims: R_Missile
-scale: 1.25
+scale: 0.875                   # 1.25 x 0.70 (2026-12-14 : projectile trop gros)
 
 emitter: Missile
   shape: mesh briar_base_r_gem

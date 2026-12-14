@@ -576,7 +576,8 @@ namespace BriarMod
                 slot.transform.SetParent(mis.transform, false);
                 mis.effectOnFly = slot;
             }
-            BriarVfx.AddNetworkedEffect(mis.effectOnFly, BriarRFx.Missile, false);
+            GameObject fly = BriarVfx.AddNetworkedEffect(mis.effectOnFly, BriarRFx.Missile, false);
+            if (fly != null) fly.AddComponent<FxShrinkOnStop>().duration = 0.2f; // hit: the gem shrinks away at once
             BriarLog.Info($"Ai_Briar_R_Missile from {BriarR.SourceMissile}: speed {mis.initialSpeed}->{mis.targetSpeed}, mode {mis.mode}, end {mis.endDistance}m, radius {mis.collisionRadius}m");
             Register(GuidPrefix + "r.missile.v1", mis.name, typeof(Ai_Briar_R_Missile), mis.gameObject, RMissileAssetId);
 
