@@ -3,9 +3,15 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
+**Statut** : 🎮 à tester en jeu (contrôle des captures fait par Claude, revue Unity par l'utilisateur à faire)
+
 ## Résumé
 
-<!-- DESCRIPTION -->
+Cri à pleine charge : comme `E_mis`, plus gros, avec des ondes additives violettes et une traînée tourbillonnante.
+
+- **Quand** : Départ du cri à pleine charge, station `E_ReleaseMax`
+- **Où** : Part de Briar et avance à 19 m/s sur 6 m
+- **Branchement dans le mod** : `BriarEFx.OnFire` (pleine charge) ; sons `e_scream`, `e_scream_large_self/other`, `e_launch_max`
 
 ## Émetteurs
 
@@ -31,13 +37,14 @@ Durée totale estimée : **2 s**.
 
 ## Conversion et approximations
 
-<!-- NOTES -->
+- Mêmes adaptations que `Briar_Base_E_mis` (`rootRotation`, sous-émetteurs retirés, `mesh_scream`).
+- Moment, attache et échelle (`scale` 1,25 comme les autres effets) choisis sans revue de l'utilisateur (travail autonome du 2026-12-14) : à valider dans Unity (scène `VFX_Preview`, stations `E_*`) et en jeu.
 
 ## Historique des ajustements
 
 | Date | Demande | Changement |
 |---|---|---|
-| | Version initiale (valeurs LoL converties) | |
+| 2026-12-14 | Version initiale (valeurs LoL converties) | attache, animations, échelle, TODO traités (voir ci-dessus) ; corrections après contrôle des captures par Claude |
 
 ## Données (lues par le générateur Unity)
 

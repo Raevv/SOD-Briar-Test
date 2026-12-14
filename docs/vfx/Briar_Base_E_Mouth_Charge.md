@@ -3,9 +3,15 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
+**Statut** : 🎮 à tester en jeu (contrôle des captures fait par Claude, revue Unity par l'utilisateur à faire)
+
 ## Résumé
 
-<!-- DESCRIPTION -->
+Orbe sombre et tourbillon d'énergie rouge-violet devant la bouche de Briar pendant la charge.
+
+- **Quand** : Début de la charge (station `E_Charge`)
+- **Où** : Devant la tête de Briar (suit Briar) ; arrêté à la relance
+- **Branchement dans le mod** : `BriarEFx.OnChargeStart` ; arrêt `-Briar_Base_E_Mouth_Charge`
 
 ## Émetteurs
 
@@ -26,13 +32,15 @@ Durée totale estimée : **2.6936 s**.
 
 ## Conversion et approximations
 
-<!-- NOTES -->
+- LoL l'attache à un os de la tête (repère inconnu) : ici sur la racine de Briar avec `offset: 0 1.3 0.35` (bouche approximative, Briar penchée pendant `Spell3_Windup`).
+- `Core_OverlayNoise` / `Core_Mid` / `glow` réduits de moitié (disques de 3-4 m trop grands sur la capture).
+- Moment, attache et échelle (`scale` 1,25 comme les autres effets) choisis sans revue de l'utilisateur (travail autonome du 2026-12-14) : à valider dans Unity (scène `VFX_Preview`, stations `E_*`) et en jeu.
 
 ## Historique des ajustements
 
 | Date | Demande | Changement |
 |---|---|---|
-| | Version initiale (valeurs LoL converties) | |
+| 2026-12-14 | Version initiale (valeurs LoL converties) | attache, animations, échelle, TODO traités (voir ci-dessus) ; corrections après contrôle des captures par Claude |
 
 ## Données (lues par le générateur Unity)
 

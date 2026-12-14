@@ -3,9 +3,15 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
+**Statut** : 🎮 à tester en jeu (contrôle des captures fait par Claude, revue Unity par l'utilisateur à faire)
+
 ## Résumé
 
-<!-- DESCRIPTION -->
+Éclair bref à la bouche quand la charge est complète.
+
+- **Quand** : Pleine charge (`ChargingChannel.OnChargeFull`, ou relance automatique à 1 s)
+- **Où** : Devant la tête de Briar
+- **Branchement dans le mod** : `BriarEFx.OnChargeFull`
 
 ## Émetteurs
 
@@ -19,13 +25,16 @@ Durée totale estimée : **0.5 s**.
 
 ## Conversion et approximations
 
-<!-- NOTES -->
+- `AvatarMesh_AddFlash_Ready` retiré (`AttachedMesh`, non géré).
+- `delay` LoL (0,99 s, calé sur le début de la charge) mis à 0 : l'effet est joué au moment exact de la pleine charge.
+- Même position que `Mouth_Charge`.
+- Moment, attache et échelle (`scale` 1,25 comme les autres effets) choisis sans revue de l'utilisateur (travail autonome du 2026-12-14) : à valider dans Unity (scène `VFX_Preview`, stations `E_*`) et en jeu.
 
 ## Historique des ajustements
 
 | Date | Demande | Changement |
 |---|---|---|
-| | Version initiale (valeurs LoL converties) | |
+| 2026-12-14 | Version initiale (valeurs LoL converties) | attache, animations, échelle, TODO traités (voir ci-dessus) ; corrections après contrôle des captures par Claude |
 
 ## Données (lues par le générateur Unity)
 

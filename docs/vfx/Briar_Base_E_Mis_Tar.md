@@ -3,9 +3,15 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
+**Statut** : 🎮 à tester en jeu (contrôle des captures fait par Claude, revue Unity par l'utilisateur à faire)
+
 ## Résumé
 
-<!-- DESCRIPTION -->
+Impact sur chaque ennemi touché : flash, onde de choc et fond rouge sombre.
+
+- **Quand** : Chaque ennemi atteint par le cri (station `E_Hit`)
+- **Où** : Centre de la cible, suit la cible
+- **Branchement dans le mod** : `BriarEFx.OnHit` ; son `e_hit` (ou `e_hit_max` à pleine charge, nom d'effet `...#max`)
 
 ## Émetteurs
 
@@ -19,13 +25,14 @@ Durée totale estimée : **0.396 s**.
 
 ## Conversion et approximations
 
-<!-- NOTES -->
+- Conversion directe, aucun TODO.
+- Moment, attache et échelle (`scale` 1,25 comme les autres effets) choisis sans revue de l'utilisateur (travail autonome du 2026-12-14) : à valider dans Unity (scène `VFX_Preview`, stations `E_*`) et en jeu.
 
 ## Historique des ajustements
 
 | Date | Demande | Changement |
 |---|---|---|
-| | Version initiale (valeurs LoL converties) | |
+| 2026-12-14 | Version initiale (valeurs LoL converties) | attache, animations, échelle, TODO traités (voir ci-dessus) ; corrections après contrôle des captures par Claude |
 
 ## Données (lues par le générateur Unity)
 

@@ -3,9 +3,15 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
+**Statut** : 🎮 à tester en jeu (contrôle des captures fait par Claude, revue Unity par l'utilisateur à faire)
+
 ## Résumé
 
-<!-- DESCRIPTION -->
+Cri (charge partielle) : vague sombre, ondes rouges et anneaux qui avancent avec le projectile.
+
+- **Quand** : Départ du cri (0,15 s après la relance), station `E_Release`
+- **Où** : Part de Briar et avance à 19 m/s sur la portée (4 à 6 m)
+- **Branchement dans le mod** : `BriarEFx.OnFire` → `Broadcast(..., speed, distance)` : chaque machine déplace l'effet (`BriarWVfx.FxMover`) ; sons `e_scream`, `e_scream_small_self/other`, `e_launch`
 
 ## Émetteurs
 
@@ -29,13 +35,17 @@ Durée totale estimée : **2 s**.
 
 ## Conversion et approximations
 
-<!-- NOTES -->
+- Repère des missiles LoL : avant = axe Y → `rootRotation: 90 0 0` (nouvelle clé d'en-tête, émetteurs sous un pivot).
+- `Stones_SubEmitter*` retirés (texture LoL `defaultcoloroverlifetime` absente = sous-émetteurs) ; `ReleaseParticle` retiré (sans texture).
+- `mesh_scream` : `textureMult` utilisé comme texture (la texture principale `1q_explosion_smoke_mult` est absente).
+- `blend` 5 (`subtract`) des braises traité comme `alpha`.
+- Moment, attache et échelle (`scale` 1,25 comme les autres effets) choisis sans revue de l'utilisateur (travail autonome du 2026-12-14) : à valider dans Unity (scène `VFX_Preview`, stations `E_*`) et en jeu.
 
 ## Historique des ajustements
 
 | Date | Demande | Changement |
 |---|---|---|
-| | Version initiale (valeurs LoL converties) | |
+| 2026-12-14 | Version initiale (valeurs LoL converties) | attache, animations, échelle, TODO traités (voir ci-dessus) ; corrections après contrôle des captures par Claude |
 
 ## Données (lues par le générateur Unity)
 

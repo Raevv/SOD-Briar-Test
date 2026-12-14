@@ -3,9 +3,15 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
+**Statut** : 🎮 à tester en jeu (contrôle des captures fait par Claude, revue Unity par l'utilisateur à faire)
+
 ## Résumé
 
-<!-- DESCRIPTION -->
+Lueur et énergie qui montent le long du corps de Briar, voile sombre au sol et marques de direction au sol (rectangle et flèche) pendant toute la charge du E.
+
+- **Quand** : Début de la charge (`Ai_Briar_E.OnCreate`), animation `Spell3_Windup` (station `E_Charge`)
+- **Où** : Sur Briar (suit Briar) ; arrêté (fondu) à la relance
+- **Branchement dans le mod** : `BriarEFx.OnChargeStart` → `BriarWVfx.Broadcast` (hôte → clients) ; arrêt : message `-Briar_Base_E_Charge_Up` ; sons `e_cast` + `e_charge` (`BriarSfx.FxSounds`)
 
 ## Émetteurs
 
@@ -24,13 +30,17 @@ Durée totale estimée : **5.5 s**.
 
 ## Conversion et approximations
 
-<!-- NOTES -->
+- `AvatarMesh_Add`, `AvatarMesh_Dark` retirés : `VfxPrimitiveAttachedMesh` (recolore le maillage de Briar), non géré par le générateur.
+- `dirLine_decal`, `dirLine_decal_ready`, `rectAoe_NoiseAdd` : quads LoL couchés au sol → `ground: true`, `facing: local`, `rotation: 90` (longueur 8,2 m tournée vers l'avant). Le jeu affiche aussi son propre indicateur de visée (flèche) : les deux se superposent.
+- `scale: 1` (et non 1,25) : les marques au sol correspondent à la portée du sort.
+- `erosion`, `textureMult` : voir guide §4.
+- Moment, attache et échelle (`scale` 1,25 comme les autres effets) choisis sans revue de l'utilisateur (travail autonome du 2026-12-14) : à valider dans Unity (scène `VFX_Preview`, stations `E_*`) et en jeu.
 
 ## Historique des ajustements
 
 | Date | Demande | Changement |
 |---|---|---|
-| | Version initiale (valeurs LoL converties) | |
+| 2026-12-14 | Version initiale (valeurs LoL converties) | attache, animations, échelle, TODO traités (voir ci-dessus) ; corrections après contrôle des captures par Claude |
 
 ## Données (lues par le générateur Unity)
 

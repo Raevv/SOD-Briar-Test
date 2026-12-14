@@ -3,9 +3,15 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
+**Statut** : 🎮 à tester en jeu (contrôle des captures fait par Claude, revue Unity par l'utilisateur à faire)
+
 ## Résumé
 
-<!-- DESCRIPTION -->
+Choc contre un mur (pleine charge) : flash rouge, éclair au sol, terre brillante, poussière et spirale d'énergie.
+
+- **Quand** : Ennemi projeté contre un mur (station `E_Wall`)
+- **Où** : Centre de la cible ; décalages ramenés au sol (-0,9 m)
+- **Branchement dans le mod** : `BriarEFx.OnWall` ; son `e_wall`
 
 ## Émetteurs
 
@@ -24,13 +30,16 @@ Durée totale estimée : **1.5 s**.
 
 ## Conversion et approximations
 
-<!-- NOTES -->
+- `Streak`, `darkUpwards_fume` retirés (`VfxPrimitiveRay` : rayons verticaux de 12-15 m dessinés en quads géants).
+- `smoke` / `Dust_rustle_` : vitesse LoL 18 m/s vers le haut et 80 particules/s → nuage brun qui couvrait l'écran sur la capture : vitesses réduites (1-3 m/s), 30/s, taille 0,8.
+- `FloorFlash` : `blend: additive` (carré noir en alpha, texture sur fond noir) et posé au sol.
+- Moment, attache et échelle (`scale` 1,25 comme les autres effets) choisis sans revue de l'utilisateur (travail autonome du 2026-12-14) : à valider dans Unity (scène `VFX_Preview`, stations `E_*`) et en jeu.
 
 ## Historique des ajustements
 
 | Date | Demande | Changement |
 |---|---|---|
-| | Version initiale (valeurs LoL converties) | |
+| 2026-12-14 | Version initiale (valeurs LoL converties) | attache, animations, échelle, TODO traités (voir ci-dessus) ; corrections après contrôle des captures par Claude |
 
 ## Données (lues par le générateur Unity)
 

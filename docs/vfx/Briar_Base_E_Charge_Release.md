@@ -3,9 +3,15 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
+**Statut** : 🎮 à tester en jeu (contrôle des captures fait par Claude, revue Unity par l'utilisateur à faire)
+
 ## Résumé
 
-<!-- DESCRIPTION -->
+Libération du cri : fumée projetée vers l'avant, éclats, « trou noir » et grand flash à la bouche.
+
+- **Quand** : Relance (ou 1 s), avant le départ du cri (station `E_Release`)
+- **Où** : Sur Briar
+- **Branchement dans le mod** : `BriarEFx.OnRelease` (avec l'animation `Spell3_ScreamToIdle` / `Spell3_BlastToIdle`)
 
 ## Émetteurs
 
@@ -25,13 +31,15 @@ Durée totale estimée : **1 s**.
 
 ## Conversion et approximations
 
-<!-- NOTES -->
+- Effet lié à un os de la tête dans LoL, dont l'axe X pointe vers l'avant : vitesses et décalages X ramenés sur l'axe avant (Z) ; position `0 1.2 0.4`.
+- Décalques au sol (`isGroundLayer`) des fumées non conservés : la fumée part vers l'avant à hauteur de bouche.
+- Moment, attache et échelle (`scale` 1,25 comme les autres effets) choisis sans revue de l'utilisateur (travail autonome du 2026-12-14) : à valider dans Unity (scène `VFX_Preview`, stations `E_*`) et en jeu.
 
 ## Historique des ajustements
 
 | Date | Demande | Changement |
 |---|---|---|
-| | Version initiale (valeurs LoL converties) | |
+| 2026-12-14 | Version initiale (valeurs LoL converties) | attache, animations, échelle, TODO traités (voir ci-dessus) ; corrections après contrôle des captures par Claude |
 
 ## Données (lues par le générateur Unity)
 
