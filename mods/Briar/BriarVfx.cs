@@ -420,6 +420,7 @@ namespace BriarMod
             DewAnimationEntry e = resolved.entries[Mathf.Clamp(index, 0, resolved.entries.Length - 1)];
             if (e?.rawClip == null) return;
             BriarVfx.RecordClip(__instance, e.rawClip.name);
+            BriarRFx.OnAbilityClip(__instance, e.rawClip.name); // R Certain Death: effects tied to its clips (every machine)
             BriarSfx.OnAbilityClip(__instance, e.rawClip.name); // attack whoosh (every machine)
         }
     }

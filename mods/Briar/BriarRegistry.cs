@@ -21,7 +21,7 @@ namespace BriarMod
     //   3. write our entries into DewResources.database (BriarPatches serves the objects instead of Addressables);
     //   4. add Hero_Briar to Dew._allHeroes and create its profile entries;
     //   5. undo everything in Unregister() (mod unload / live reload).
-    internal static class BriarRegistry
+    internal static partial class BriarRegistry
     {
         public const string HeroName = "Hero_Briar";
         public const string SkinName = "Skin_Briar_Default";          // = Skin.GetDefaultSkin("Hero_Briar")
@@ -92,7 +92,7 @@ namespace BriarMod
             if (IsRegistered) return;
             DewResourceDatabase db = DewResources.database;
 
-            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId, PassiveAssetId, WAssetId }.Concat(BriarLoadout.AssetIds))
+            foreach (uint id in new[] { HeroAssetId, AttackTriggerAssetId, AttackAssetId, AttackCritAssetId, QTriggerAssetId, QInstanceAssetId, PassiveAssetId, WAssetId }.Concat(RAssetIds).Concat(BriarLoadout.AssetIds))
             {
                 if (db.netObjectAssetIdToGuid.TryGetValue(id, out string taken) && !taken.StartsWith(GuidPrefix))
                     throw new InvalidOperationException($"Mirror assetId {id} already used by {taken}");
@@ -112,6 +112,8 @@ namespace BriarMod
             QPrefab = CreateQ();
             PassivePrefab = CreatePassive();
             WPrefab = CreateW();
+            try { RPrefab = CreateR(); } // R Certain Death (BriarR.cs): Briar keeps Vesper's R if it fails
+            catch (Exception e) { RPrefab = null; BriarLog.Error("R Certain Death registration failed: Briar keeps Vesper's R", e); }
             // Loadout (BriarLoadout.cs, generic code in mods/Shared): Flash/Ghost, then the constellation stars.
             BriarLoadout.CreateSummoners(CloneAsType, Register);
             BriarLoadout.CreateStars(CloneAsType, Register);
@@ -126,6 +128,12 @@ namespace BriarMod
             AddToTypeList("_allHeroSkills", typeof(St_Briar_P));
             if (!db.excludedFromPoolObjects.Contains(PName)) db.excludedFromPoolObjects.Add(PName);
             AddToTypeList("_allSkills", typeof(St_Briar_W));
+            if (RPrefab != null)
+            {
+                AddToTypeList("_allSkills", typeof(St_Briar_R));
+                AddToTypeList("_allHeroSkills", typeof(St_Briar_R));
+                if (!db.excludedFromPoolObjects.Contains(BriarR.RName)) db.excludedFromPoolObjects.Add(BriarR.RName);
+            }
             foreach (Type t in new[] { typeof(St_Briar_Flash), typeof(St_Briar_Ghost) })
             {
                 AddToTypeList("_allSkills", t);
@@ -262,6 +270,9 @@ namespace BriarMod
             return st;
         }
 
+        // Types looked up by name or guid only: never written to the type tables (which hold the stock type's own entry).
+        private static bool NameOnly(Type t) => t == typeof(Skin) || t == typeof(DewAnimationClip);
+
         // Identity "Crimson Curse": St_Briar_P, a clone of Vesper's Resolve emptied of its effects
         // (no status effect = no +HP, no 4th-attack crit). The passive itself runs in BriarPassive.cs.
         private static St_Briar_P CreatePassive()
@@ -300,6 +311,8 @@ namespace BriarMod
             skill.loadoutQ = new[] { new AssetRef<SkillTrigger>(QPrefab) };
             // Identity: Crimson Curse replaces Vesper's Resolve / Mercy of El.
             skill.loadoutTrait = new[] { new AssetRef<SkillTrigger>(PassivePrefab) };
+            // R: Certain Death replaces Vesper's ultimates (kept if its registration failed).
+            if (RPrefab != null) skill.loadoutR = new[] { new AssetRef<SkillTrigger>(RPrefab) };
             // Movement ("dodge"): Flash or Ghost, picked in the lobby loadout like any skill choice.
             skill.loadoutMovement = new[] { new AssetRef<SkillTrigger>(BriarLoadout.FlashPrefab), new AssetRef<SkillTrigger>(BriarLoadout.GhostPrefab) };
             return hero;
@@ -372,7 +385,7 @@ namespace BriarMod
             db.guidToType[guid] = type;
             db.objectToGuidFallback[obj] = guid;
             if (!db.allGuids.Contains(guid)) db.allGuids.Add(guid);
-            if (type != typeof(Skin)) // Skin is looked up by name only; never overwrite the stock Skin type entry
+            if (!NameOnly(type)) // Skin (and our animation clips) are looked up by name/guid only; never overwrite the stock type entry
             {
                 db.typeToGuid[type] = guid;
                 db.typeNameToGuid[type.Name] = guid;
@@ -452,7 +465,7 @@ namespace BriarMod
             }
 
             // Hero skills: the lobby/loadout UI reads DewSave.profileMain.skills[<St_ type name>].
-            foreach (string skillName in new[] { QName, PName, WName, BriarLoadout.FlashName, BriarLoadout.GhostName })
+            foreach (string skillName in new[] { QName, PName, WName, BriarR.RName, BriarLoadout.FlashName, BriarLoadout.GhostName })
             {
                 if (!p.skills.TryGetValue(skillName, out DewProfile.UnlockData s) || s == null)
                     p.skills[skillName] = s = new DewProfile.UnlockData();
@@ -488,7 +501,7 @@ namespace BriarMod
                 if (!db.guidToType.ContainsKey(e.guid)) { missing.Add(e.name + ":guidToType"); db.guidToType[e.guid] = e.type; }
                 if (!db.guidToName.ContainsKey(e.guid)) { missing.Add(e.name + ":guidToName"); db.guidToName[e.guid] = e.name; }
                 if (!db.allGuids.Contains(e.guid)) { missing.Add(e.name + ":allGuids"); db.allGuids.Add(e.guid); }
-                if (e.type != typeof(Skin))
+                if (!NameOnly(e.type))
                 {
                     if (!db.typeToGuid.TryGetValue(e.type, out string g2) || g2 != e.guid) { missing.Add(e.name + ":typeToGuid"); db.typeToGuid[e.type] = e.guid; }
                     if (!db.typeNameToType.TryGetValue(e.type.Name, out Type t) || t != e.type) { missing.Add(e.name + ":typeNameToType"); db.typeNameToType[e.type.Name] = e.type; }
@@ -500,6 +513,7 @@ namespace BriarMod
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_Q))) { missing.Add("Dew._allSkills"); AddToTypeList("_allSkills", typeof(St_Briar_Q)); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_P))) { missing.Add("Dew._allSkills(P)"); AddToTypeList("_allSkills", typeof(St_Briar_P)); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_W))) { missing.Add("Dew._allSkills(W)"); AddToTypeList("_allSkills", typeof(St_Briar_W)); }
+            if (RPrefab != null && !TypeList("_allSkills").Contains(typeof(St_Briar_R))) { missing.Add("Dew._allSkills(R)"); AddToTypeList("_allSkills", typeof(St_Briar_R)); AddToTypeList("_allHeroSkills", typeof(St_Briar_R)); }
             if (!TypeList("_allSkills").Contains(typeof(St_Briar_Flash))) { missing.Add("Dew._allSkills(Flash)"); AddToTypeList("_allSkills", typeof(St_Briar_Flash)); AddToTypeList("_allSkills", typeof(St_Briar_Ghost)); }
             if (BriarLoadout.StarTypesMissing()) { missing.Add("Dew._allStarTypes"); BriarLoadout.ReaddStarTypes(); }
             if (BriarLoadout.EnsureProfile() > 0) missing.Add("profile.newStars");
@@ -547,7 +561,7 @@ namespace BriarMod
                         db.guidToNetAssetId.Remove(e.guid);
                         if (e.obj != null) db.objectToGuidFallback.Remove(e.obj);
                         if (db.nameToGuid.TryGetValue(e.name, out string g1) && g1 == e.guid) db.nameToGuid.Remove(e.name);
-                        if (e.type != typeof(Skin))
+                        if (!NameOnly(e.type))
                         {
                             if (db.typeNameToGuid.TryGetValue(e.type.Name, out string g2) && g2 == e.guid) db.typeNameToGuid.Remove(e.type.Name);
                             if (db.typeNameToType.TryGetValue(e.type.Name, out Type t) && t == e.type) db.typeNameToType.Remove(e.type.Name);
@@ -559,7 +573,7 @@ namespace BriarMod
                 }
                 ClearByTypeCache();
                 try { AllHeroesField().RemoveAll(t => t.Name == HeroName); } catch { }
-                Func<Type, bool> ours = t => t.Name == QName || t.Name == PName || t.Name == WName || t.Name == BriarLoadout.FlashName || t.Name == BriarLoadout.GhostName;
+                Func<Type, bool> ours = t => t.Name == QName || t.Name == PName || t.Name == WName || t.Name == BriarR.RName || t.Name == BriarLoadout.FlashName || t.Name == BriarLoadout.GhostName;
                 try { TypeList("_allSkills").RemoveAll(t => ours(t)); } catch { }
                 try { TypeList("_allHeroSkills").RemoveAll(t => ours(t)); } catch { }
                 db?.excludedFromPoolObjects.Remove(BriarLoadout.FlashName);
@@ -568,6 +582,7 @@ namespace BriarMod
                 db?.excludedFromPoolObjects.Remove(QName);
                 db?.excludedFromPoolObjects.Remove(PName);
                 db?.excludedFromPoolObjects.Remove(WName);
+                db?.excludedFromPoolObjects.Remove(BriarR.RName);
                 BriarTexts.RemoveSkillTexts();
             }
             catch (Exception e)
@@ -586,6 +601,8 @@ namespace BriarMod
             QPrefab = null;
             PassivePrefab = null;
             WPrefab = null;
+            RPrefab = null;
+            DestroyRAnims();
             if (IsRegistered) BriarLog.Info("Hero_Briar unregistered.");
             IsRegistered = false;
             // Profile entries are left alone: the game's own DewProfile.Validate drops unknown heroes.

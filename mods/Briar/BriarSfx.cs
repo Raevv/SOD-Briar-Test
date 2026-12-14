@@ -166,6 +166,7 @@ namespace BriarMod
         public static void OnAbilityClip(EntityAnimation anim, string clip)
         {
             if (anim == null || clip == null || Groups.Count == 0) return;
+            if (BriarRFx.OnAbilityClipSound(anim, clip)) return; // R Certain Death clips
             if (clip == BriarQFx.Clip) // Q Head Rush: LoL's BriarQ_OnCast at the start of the leap
             {
                 PlayOn(anim.entity, BriarQFx.CastSound);
@@ -186,6 +187,9 @@ namespace BriarMod
         {
             { BriarWVfx.Cast, new[] { "w_cast_jump" } },
             { BriarQFx.ChestTar, new[] { BriarQFx.ImpactSound } }, // Q impact (LoL: sound of Briar_Base_Q_Tar)
+            // R Certain Death (docs/sfx/briar_sound_map.md): missile hit on the prey, explosion at the arrival.
+            { BriarRFx.MissileTar, new[] { "r_hit_other", "r_victim" } },
+            { BriarRFx.Tar, new[] { "r_onhit" } },
         };
 
         // W Blood Frenzy: when Briar turns frenzied (synced W state, seen by BriarW.ClientTick on every machine):
@@ -193,10 +197,11 @@ namespace BriarMod
         public static readonly string[] FrenzyStart = { "w_cast", "w_frenzy_chains" };
         public static readonly string[] FrenzyEnd = { "w_frenzy_end" };
 
-        public static void OnFrenzyChange(Hero hero, bool frenzied)
+        // R Hematomania (isR): its own buff sounds (BriarRFx.FrenzyStart/End) instead of Blood Frenzy's.
+        public static void OnFrenzyChange(Hero hero, bool frenzied, bool isR = false)
         {
             if (hero == null || Groups.Count == 0) return;
-            string[] groups = frenzied ? FrenzyStart : FrenzyEnd;
+            string[] groups = isR ? (frenzied ? BriarRFx.FrenzyStart : BriarRFx.FrenzyEnd) : frenzied ? FrenzyStart : FrenzyEnd;
             foreach (string g in groups) PlayOn(hero, g);
             if (_fxLogs++ < 12) BriarLog.Info($"SFX {string.Join(" + ", groups)} (frenzy {(frenzied ? "start" : "end")})");
         }

@@ -44,7 +44,7 @@ namespace BriarMod
         {
             if (src == null || src.entries == null || src.entries.Length == 0) return src;
             int mode = 0, variant = 0;
-            if (anim != null && IsAttackClip(src)) mode = BriarW.StateOf(anim.GetComponent<Entity>());
+            if (anim != null && IsAttackClip(src)) mode = BriarW.AnimModeOf(anim.GetComponent<Entity>()); // W frenzy, Snack, or R Hematomania
             if (mode == 1)
             {
                 _frenzyCounter.TryGetValue(anim, out int c);
@@ -86,6 +86,12 @@ namespace BriarMod
         {
             string n = source.ToLowerInvariant();
             string name;
+            // R Certain Death: our own clips (BriarRegistry.CreateR), named after Briar's LoL clips.
+            if (n.StartsWith("briar_r_"))
+            {
+                AnimationClip rc = BriarModel.Clip(RClip(n));
+                if (rc != null) return rc;
+            }
             if (mode == 2) return BriarModel.Clip("Spell2_Attack") ?? BriarModel.Clip("Attack1_AB");
             if (mode == 1)
             {
@@ -102,6 +108,11 @@ namespace BriarMod
             else name = "Spell2";
             return BriarModel.Clip(name) ?? BriarModel.Clip(name.Replace("_AB", "_A")) ?? BriarModel.Clip(name.Replace("_MidExit", "_mid")) ?? BriarModel.Clip("Attack1_A");
         }
+
+        // R: windup (cast time), kick (+ follow-through), transformation, dash, landing.
+        private static string RClip(string n) =>
+            n == "briar_r_castin" ? "spell4_cast_in" : n == "briar_r_kick" ? "Spell4_Cast_torun0" : n == "briar_r_transform" ? "Spell4_Transform"
+            : n == "briar_r_dash" ? "spell4_dash_enter" : n == "briar_r_land" ? "spell4_dash_exit" : "spell4_cast_in";
 
         public static void Clear()
         {

@@ -95,7 +95,7 @@ namespace BriarMod
 
     // UI texts. The game reads "<HeroType>_Name", "_Subtitle", "_Description"... from DewLocalization.data.ui.
     // Keys we define come from BriarTexts; any other Hero_Briar*/Skin_Briar* key falls back to Vesper's text.
-    internal static class BriarTexts
+    internal static partial class BriarTexts
     {
         public static readonly Dictionary<string, string> Ui = new Dictionary<string, string>
         {
@@ -122,6 +122,7 @@ namespace BriarMod
                 if (!_injected.Contains(d.skills)) _injected.Add(d.skills);
             }
             if (!d.skills.ContainsKey(WKey)) { d.skills[WKey] = BuildWText(); if (!_injected.Contains(d.skills)) _injected.Add(d.skills); }
+            EnsureRText(d); // R Certain Death (BriarR.cs)
             if (d.skills.ContainsKey(QKey)) return;
             if (!d.skills.TryGetValue(QSourceKey, out SkillData src) || src == null) return;
             _qConfigCount = Mathf.Max(1, src.configs.Count); // one text per trigger config (same count as Chomp)
@@ -236,7 +237,7 @@ namespace BriarMod
 
         public static void RemoveSkillTexts()
         {
-            foreach (Dictionary<string, SkillData> skills in _injected) { skills?.Remove(QKey); skills?.Remove(PKey); skills?.Remove(WKey); }
+            foreach (Dictionary<string, SkillData> skills in _injected) { skills?.Remove(QKey); skills?.Remove(PKey); skills?.Remove(WKey); skills?.Remove(RKey); }
             _injected.Clear();
             BriarLoadout.RemoveTexts(_injectedLoadout);
             _injectedLoadout.Clear();
