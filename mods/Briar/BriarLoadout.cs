@@ -49,6 +49,13 @@ public sealed class Se_Star_Briar_F_BloodFrenzy : BriarStarEffect
     protected override LolStarLogic CreateLogic() => new BriarFrenzyStartLogic();
 }
 
+// Flexible: start the run with the Chilling Scream memory (level = star level), like Blood Frenzy above (2026-12-14).
+public sealed class Se_Star_Briar_F_ChillingScream : BriarStarEffect
+{
+    public override string StarKey => "ChillingScreamStart";
+    protected override LolStarLogic CreateLogic() => new BriarScreamStartLogic();
+}
+
 namespace BriarMod
 {
     internal sealed class BriarFrenzyStartLogic : LolStarLogic
@@ -77,6 +84,31 @@ namespace BriarMod
         public override string Describe() => Given.Contains(hero) ? "memory given" : "pending";
     }
 
+    internal sealed class BriarScreamStartLogic : LolStarLogic
+    {
+        private static readonly HashSet<Hero> Given = new HashSet<Hero>();
+
+        public override void OnAttach()
+        {
+            Given.RemoveWhere(h => h == null);
+            if (!Given.Contains(hero)) runtime.StartCoroutine(Give());
+        }
+
+        private IEnumerator Give()
+        {
+            yield return new WaitForSeconds(1f); // the hero's skills are set up after the stars
+            if (hero == null || !NetworkServer.active || BriarRegistry.EPrefab == null || !Given.Add(hero)) yield break;
+            if (hero.Skill.W is St_Briar_E || hero.Skill.E is St_Briar_E) { BriarLog.Info("Chilling Scream star: already has the memory"); yield break; }
+            St_Briar_E e = Dew.CreateSkillTrigger(BriarRegistry.EPrefab, hero.position, Mathf.Max(1, level), hero.owner);
+            if (hero.Skill.E == null) hero.Skill.EquipSkill(HeroSkillLocation.E, e, ignoreCanReplace: true);
+            else if (hero.Skill.W == null) hero.Skill.EquipSkill(HeroSkillLocation.W, e, ignoreCanReplace: true);
+            // else: stays on the ground next to Briar, to pick up
+            BriarLog.Info($"Chilling Scream star: memory level {e.level} given ({(hero.Skill.E == e ? "E" : hero.Skill.W == e ? "W" : "dropped")})");
+        }
+
+        public override string Describe() => Given.Contains(hero) ? "memory given" : "pending";
+    }
+
     internal static class BriarLoadout
     {
         public const string FlashName = "St_Briar_Flash";
@@ -84,7 +116,7 @@ namespace BriarMod
         public const string StarPrefix = "Se_Star_Briar_";
         public const uint FlashAssetId = 0x42524909;
         public const uint GhostAssetId = 0x4252490A;
-        public const uint FirstStarAssetId = 0x42524910; // + index in Stars (16 ids)
+        public const uint FirstStarAssetId = 0x42524910; // + index in Stars (17 ids)
 
         // Star type -> catalogue key (null = Briar-specific star, its text is below).
         public static readonly (Type type, string key)[] Stars =
@@ -98,6 +130,8 @@ namespace BriarMod
             (typeof(Se_Star_Briar_I_EssenceReaver), "EssenceReaver"), (typeof(Se_Star_Briar_I_PhaseRush), "PhaseRush"),
             (typeof(Se_Star_Briar_I_GatheringStorm), "GatheringStorm"), (typeof(Se_Star_Briar_I_Collector), "Collector"),
             (typeof(Se_Star_Briar_F_BloodFrenzy), null),
+            // Added at the END (assetId = FirstStarAssetId + index): never insert above, never renumber.
+            (typeof(Se_Star_Briar_F_ChillingScream), null),
         };
 
         private static readonly LolStarDef FrenzyStar = new LolStarDef
@@ -108,7 +142,15 @@ namespace BriarMod
             lore = "The hunger does not wait for the hunt to begin."
         };
 
-        public static LolStarDef DefOf((Type type, string key) s) => s.key != null ? LolStarCatalog.Get(s.key) : FrenzyStar;
+        private static readonly LolStarDef ScreamStar = new LolStarDef
+        {
+            key = "ChillingScreamStart", type = StarType.Flexible, maxLevel = 4, requiredLevel = 0, price = new[] { 30, 30, 40, 40 },
+            name = "Chilling Scream Starter",
+            desc = "Start the run with the <color=#e38b7b>Chilling Scream</color> memory in your E slot (W if E is taken), at this star's level.",
+            lore = "The scream comes before the hunger."
+        };
+
+        public static LolStarDef DefOf((Type type, string key) s) => s.key != null ? LolStarCatalog.Get(s.key) : s.type == typeof(Se_Star_Briar_F_ChillingScream) ? ScreamStar : FrenzyStar;
 
         public static St_Briar_Flash FlashPrefab { get; private set; }
         public static St_Briar_Ghost GhostPrefab { get; private set; }
@@ -176,7 +218,9 @@ namespace BriarMod
                                       ?? DewResources.GetByShortTypeName<StarEffect>("Se_Star_D_CritChance");
                 var star = (StarEffect)cloneAs(template, typeof(StarEffect), s.type, id);
                 Sprite icon = def.icon != null ? LolStarSetup.LoadIcon(IconDir, def.icon)
-                    : (BriarModel.GetIcon("briarw") ?? BriarRegistry.WPrefab?.configs[0].triggerIcon); // Blood Frenzy's icon
+                    : s.type == typeof(Se_Star_Briar_F_ChillingScream)
+                        ? (BriarModel.GetIcon("briare") ?? BriarRegistry.EPrefab?.configs[0].triggerIcon)   // Chilling Scream's icon
+                        : (BriarModel.GetIcon("briarw") ?? BriarRegistry.WPrefab?.configs[0].triggerIcon); // Blood Frenzy's icon
                 LolStarSetup.Configure(star, def.type, def.maxLevel, def.requiredLevel, def.price, icon);
                 register($"local.sodmodding.briar.star.{s.type.Name}.v1", s.type.Name, s.type, star.gameObject, id);
             }

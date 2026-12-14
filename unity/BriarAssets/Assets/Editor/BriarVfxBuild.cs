@@ -82,7 +82,7 @@ public static class BriarVfxBuild
 
     // Every key the generator understands. A key outside these lists is reported (warning) instead of being
     // silently ignored: add it here AND handle it in BuildEmitter (docs/VFX_GUIDE.md, "Étendre le générateur").
-    public static readonly HashSet<string> HeaderKeys = new HashSet<string> { "effect", "attach", "anims", "scale", "speed" };
+    public static readonly HashSet<string> HeaderKeys = new HashSet<string> { "effect", "attach", "anims", "scale", "speed", "rootRotation" };
     public static readonly HashSet<string> EmitterKeys = new HashSet<string>
     {
         "shape", "texture", "blend", "order", "emitterDuration", "delay", "burst", "rate", "countRandom",
@@ -99,6 +99,7 @@ public static class BriarVfxBuild
         public string effect, attach = "caster";
         public string[] anims = new string[0];
         public float scale = 1;
+        public float[] rootRotation; // header rootRotation: x y z (degrees), emitters under a rotated "Pivot" child; absent = no pivot
         public List<Emitter> emitters = new List<Emitter>();
 
         public static Sheet Load(string path)
@@ -131,6 +132,7 @@ public static class BriarVfxBuild
                 else if (k == "anims") s.anims = v.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 else if (k == "scale") s.scale = F(v);
                 else if (k == "speed") speed = F(v);
+                else if (k == "rootRotation") s.rootRotation = Fs(v);
             }
             if (speed != 1) s.ApplySpeed(speed);
             return s.effect == null ? null : s;
@@ -192,12 +194,22 @@ public static class BriarVfxBuild
     {
         var root = new GameObject(s.effect);
         root.transform.localScale = Vector3.one * s.scale;
+        // rootRotation (header): LoL missiles use another frame (forward = LoL Y): the emitters go under a rotated pivot.
+        // Absent key: emitters stay direct children (signature unchanged, docs/VFX_GUIDE.md §6.3).
+        Transform parent = root.transform;
+        if (s.rootRotation != null)
+        {
+            var pivot = new GameObject("Pivot");
+            pivot.transform.SetParent(root.transform, false);
+            pivot.transform.localRotation = Quaternion.Euler(s.rootRotation[0], s.rootRotation[1], s.rootRotation.Length > 2 ? s.rootRotation[2] : 0f);
+            parent = pivot.transform;
+        }
         int rank = 0;
         var orders = s.emitters.Select(e => int.Parse(e.Get("order", "0"))).Distinct().OrderBy(o => o).ToList();
         foreach (Emitter e in s.emitters)
         {
             var go = new GameObject(e.name);
-            go.transform.SetParent(root.transform, false);
+            go.transform.SetParent(parent, false);
             BuildEmitter(s, e, go, orders.IndexOf(int.Parse(e.Get("order", "0"))));
             rank++;
         }
@@ -335,6 +347,10 @@ public static class BriarVfxBuild
         if (e.Get("ground") == "true")
         {
             go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            // Under a rootRotation pivot (LoL missile frame): still flat on the ground of the effect's root (2026-12-14, R).
+            if (s.rootRotation != null)
+                go.transform.localRotation = Quaternion.Inverse(Quaternion.Euler(s.rootRotation[0], s.rootRotation[1],
+                    s.rootRotation.Length > 2 ? s.rootRotation[2] : 0f)) * Quaternion.Euler(90f, 0f, 0f);
         }
         if (e.Has("drag"))
         {

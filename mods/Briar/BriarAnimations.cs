@@ -29,6 +29,8 @@ namespace BriarMod
         // Q: Chomp's animation lasts 0.5s (Spell1_mid + Spell1_Exit = 1.23s would play at x2.5);
         //    0.75s chosen in game (x1.64 compared to LoL).
         private static readonly Dictionary<string, float> FixedDuration = new Dictionary<string, float> { { "Spell1_MidExit", 0.75f } };
+        // E Chilling Scream: release clips at their own length (scream or blast + back to idle, LoL speed).
+        private static readonly HashSet<string> NaturalDuration = new HashSet<string> { "Spell3_ScreamToIdle", "Spell3_BlastToIdle" };
 
         public static bool IsBriarAnimator(EntityAnimation anim) =>
             anim != null && anim.animator != null && anim.animator.gameObject.name == BriarModel.BriarAsset;
@@ -44,7 +46,7 @@ namespace BriarMod
         {
             if (src == null || src.entries == null || src.entries.Length == 0) return src;
             int mode = 0, variant = 0;
-            if (anim != null && IsAttackClip(src)) mode = BriarW.StateOf(anim.GetComponent<Entity>());
+            if (anim != null && IsAttackClip(src)) mode = BriarW.AnimModeOf(anim.GetComponent<Entity>()); // W frenzy, Snack, or R Hematomania
             if (mode == 1)
             {
                 _frenzyCounter.TryGetValue(anim, out int c);
@@ -71,7 +73,10 @@ namespace BriarMod
                     rawClip = clip != null ? clip : e?.rawClip,
                     trimRange = clip != null ? new Vector2(0f, clip.length) : (e?.trimRange ?? Vector2.zero),
                     // Most clips keep the game's timing (synced with the cast); some have their own duration.
-                    duration = clip != null && FixedDuration.TryGetValue(clip.name, out float d) ? d : (e?.duration ?? 1f),
+                    duration = clip != null && FixedDuration.TryGetValue(clip.name, out float d) ? d
+                             : clip != null && NaturalDuration.Contains(clip.name) ? clip.length
+                             : clip != null && clip.name == "Spell3_Windup" ? Mathf.Max(0.1f, BriarE.S.chargeTime) // E charge = charge time
+                             : (e?.duration ?? 1f),
                     timeCurve = e != null ? e.timeCurve : default
                 };
             }
@@ -86,6 +91,12 @@ namespace BriarMod
         {
             string n = source.ToLowerInvariant();
             string name;
+            // R Certain Death: our own clips (BriarRegistry.CreateR), named after Briar's LoL clips.
+            if (n.StartsWith("briar_r_"))
+            {
+                AnimationClip rc = BriarModel.Clip(RClip(n));
+                if (rc != null) return rc;
+            }
             if (mode == 2) return BriarModel.Clip("Spell2_Attack") ?? BriarModel.Clip("Attack1_AB");
             if (mode == 1)
             {
@@ -94,6 +105,10 @@ namespace BriarMod
                 return BriarModel.Clip(FrenzyAttackClips[(variant + entryIndex) % FrenzyAttackClips.Length]) ?? BriarModel.Clip("Attack1_AB");
             }
             // Vesper's crit = "...CritSwingStart" (windup, 0.5s) then "...CritSwingEnd" (swing, 1.2s).
+            // E Chilling Scream: our own clips (BriarRegistry.CreateE), checked first.
+            if (n == "briar_e_charge") return BriarModel.Clip("Spell3_Windup");
+            if (n == "briar_e_releasemax") return BriarModel.Clip("Spell3_BlastToIdle") ?? BriarModel.Clip("Spell3_blast");
+            if (n == "briar_e_release") return BriarModel.Clip("Spell3_ScreamToIdle") ?? BriarModel.Clip("spell3_scream");
             if (n.Contains("crit")) name = n.Contains("end") ? "Crit_B" : "Crit_A";
             else if (n.Contains("chomp") || n.Contains("briar_q")) name = "Spell1_MidExit";              // Q Head Rush: leap + landing
             else if (n.Contains("atk") || n.Contains("attack") || n.Contains("mace")) name = AttackClips[entryIndex % AttackClips.Length];
@@ -102,6 +117,11 @@ namespace BriarMod
             else name = "Spell2";
             return BriarModel.Clip(name) ?? BriarModel.Clip(name.Replace("_AB", "_A")) ?? BriarModel.Clip(name.Replace("_MidExit", "_mid")) ?? BriarModel.Clip("Attack1_A");
         }
+
+        // R: windup (cast time), kick (+ follow-through), transformation, dash, landing.
+        private static string RClip(string n) =>
+            n == "briar_r_castin" ? "spell4_cast_in" : n == "briar_r_kick" ? "Spell4_Cast_torun0" : n == "briar_r_transform" ? "Spell4_Transform"
+            : n == "briar_r_dash" ? "spell4_dash_enter" : n == "briar_r_land" ? "spell4_dash_exit" : "spell4_cast_in";
 
         public static void Clear()
         {

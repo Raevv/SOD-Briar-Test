@@ -38,6 +38,24 @@ Pas d'événement son dans l'animation (`animations/skin0.py`) : dans LoL, `OnCa
 | `q_cast` | `Play_sfx_Briar_BriarQ_OnCast` (203196549) | début du bond (clip `Spell1_MidExit`) | `BriarSfx.OnAbilityClip`, chaque machine |
 | `q_impact` | `Play_sfx_Briar_BriarQ_hit_vfx` (2926153695) | impact | avec `Briar_Base_Q_Chest_Tar` (`BriarSfx.FxSounds`), envoyé par l'hôte |
 
+## E Chilling Scream (utilisés par le mod, 2026-12-14, à tester en jeu)
+
+Dans `animations/skin0.py`, seul `Play_sfx_Briar_BriarEMis_missilecast` est un événement d'animation (clip `spell3_scream`, image 0). Les autres viennent du script du sort (`OnCast`, cri `small`/`large`, `OnHit`) ou d'un effet (`soundPersistentDefault` : `EMisStrong_cast_charge` = `Briar_Base_E_Charge_Up`, `EMis_missilelaunch` = `E_mis`, `EMisStrong_missilelaunch_charged` = `E_Mis_Max`, `EKnockback_buffcast` = `E_Mis_Collision_Tar`). Tout est joué avec les effets envoyés par l'hôte (`BriarSfx.FxSounds`), donc entendu par tous.
+`_self` / `_other` : version « joueur » (stéréo) pour votre propre Briar, version « autres » sinon (`BriarSfx.OnFx`, suffixe `_*`).
+
+| Groupe | Event | Moment | Variantes |
+|---|---|---|---|
+| `e_cast` | `Play_sfx_Briar_BriarE_OnCast` (439754593) | début de la charge | 1 (3,56 s) |
+| `e_charge` | `Play_sfx_Briar_BriarEMisStrong_cast_charge` (1091939249) | début de la charge (son de `E_Charge_Up`) | 2 |
+| `e_scream` | `Play_sfx_Briar_BriarEMis_missilecast` (375044477) | départ du cri | 1 |
+| `e_scream_small_self` / `_other` | `..._BriarEMis_missilecast_small_self` (2990329022) / `_other` (1746877574) | départ du cri, charge partielle | 1 / 1 |
+| `e_scream_large_self` / `_other` | `..._BriarEMis_missilecast_large_self` (3195834998) / `_other` (1582340286) | départ du cri, pleine charge | 3 / 3 |
+| `e_launch` / `e_launch_max` | `..._BriarEMis_missilelaunch` (3811360857) / `..._BriarEMisStrong_missilelaunch_charged` (1505478577) | projectile (`E_mis` / `E_Mis_Max`) | 1 / 1 |
+| `e_hit` / `e_hit_max` | `..._BriarEMis_OnHit` (4198118010) / `..._BriarEMisStrong_OnHit` (1269301111) | chaque ennemi touché | 1 / 1 |
+| `e_wall` | `..._BriarEKnockback_buffcast` (575698162) | ennemi projeté contre un mur | 1 |
+
+Non utilisés : `Stop_sfx_Briar_BriarEMis_missilelaunch` / `Stop_..._missilelaunch_charged` (pas de son ; le son du projectile se termine seul).
+
 ## Table complète
 
 | Event | ID | Fichiers (`conteneur/son (durée)`) |
@@ -114,3 +132,19 @@ Pas d'événement son dans l'animation (`animations/skin0.py`) : dans LoL, `OnCa
 | `Play_sfx_Briar_Recall3D_winddown` | 3253688096 | 905076622/804271558 (2.1s) |
 | `Play_sfx_Briar_Respawn3D_buffactivate` | 3622343873 | 156635828/804271558 (2.1s) |
 | `Play_sfx_Briar_Taunt3D_buffactivate` | 3453156257 | 872240225/796974254 (3.88s) |
+
+## R Certain Death (utilisés par le mod, 2026-12-14)
+
+Moments : clips de l'animation du R (`BriarRFx.OnAbilityClipSound`, chaque machine) ou effets envoyés par l'hôte (`BriarSfx.FxSounds`). Tous les fichiers vérifiés (présents, non vides, durées = table ci-dessus).
+
+| Groupe | Event | Moment |
+|---|---|---|
+| `r_cast` | `Play_sfx_Briar_BriarR_OnCast` | début du temps de lancement (clip `spell4_cast_in`) |
+| `r_missile_cast`, `r_missile_launch` | `..._BriarR_OnMissileCast`, `..._OnMissileLaunch` | coup de pied (clip `Spell4_Cast_torun0`) |
+| `r_warning_a`, `r_warning_b` | `..._BriarR_cast_warning` (2 conteneurs = 2 couches) | coup de pied (LoL : avertissement global après le temps de lancement) |
+| `r_hit_other` + `r_victim` | `..._BriarR_hit_other`, `..._BriarRVictim_OnBuffActivate` | le projectile touche la proie (avec `R_Mis_Tar`) ; `r_hit_self` est dans le bundle mais pas utilisé (version entendue par la victime dans LoL) |
+| `r_cast2_a`, `r_cast2_b` | `..._BriarRSelf_cast2` (2 couches) | transformation (clip `Spell4_Transform`) |
+| `r_oml2` | `..._BriarRSelf_oml2` | départ du bond (clip `spell4_dash_enter`) |
+| `r_onhit` | `..._BriarR_OnHit` | explosion à l'arrivée (avec `R_tar`) |
+| `r_buff_rampup` (+ `w_frenzy_chains`) | `..._BriarR_buffactive_rampup` | début de l'Hématomanie (`BriarW.ClientTick` → `BriarSfx.OnFrenzyChange(isR)`) |
+| `r_buff_end` (+ `w_frenzy_end`) | `..._BriarR_buffdeactive` | fin de l'Hématomanie |

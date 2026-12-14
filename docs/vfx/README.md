@@ -28,6 +28,16 @@ Animations d’attaque réellement jouées par le mod (`mods/Briar/BriarAnimatio
 | `W_Zone` (zone de chaque attaque de frénésie) | — | au sol : [W_Frenzy_AoE](Briar_Base_W_Frenzy_AoE.md) + [W_Frenzy_AoE_ChildParticle](Briar_Base_W_Frenzy_AoE_ChildParticle.md) ; ennemis secondaires : [W_AoE_Tar](Briar_Base_W_AoE_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-13) |
 | `W_Snack` (Snack Attack) | — | [W_Bite_Tar](Briar_Base_W_Bite_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-13) |
 | `Spell1_MidExit` (Q Head Rush) | — | lancement : [Q_Tell](Briar_Base_Q_Tell.md) (centre de la cible) ; impact : [Q_Tar](Briar_Base_Q_Tar.md) (au sol) + [Q_Chest_Tar](Briar_Base_Q_Chest_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-14) |
+| `E_Charge` (charge du E Chilling Scream) | [E_Charge_Up](Briar_Base_E_Charge_Up.md) (corps + marques au sol), [E_Mouth_Charge](Briar_Base_E_Mouth_Charge.md) (bouche), pleine charge : [E_Ready_Flash](Briar_Base_E_Ready_Flash.md) | — | 🎮 à tester (2026-12-14, captures contrôlées par Claude, revue Unity à faire) |
+| `E_Release` / `E_ReleaseMax` (cri) | [E_Charge_Release](Briar_Base_E_Charge_Release.md) + projectile qui avance : [E_mis](Briar_Base_E_mis.md) (partiel) ou [E_Mis_Max](Briar_Base_E_Mis_Max.md) (pleine charge) | — | 🎮 à tester (2026-12-14) |
+| `E_Hit` / `E_Wall` | — | chaque ennemi : [E_Mis_Tar](Briar_Base_E_Mis_Tar.md) ; contre un mur : [E_Mis_Collision_Tar](Briar_Base_E_Mis_Collision_Tar.md) | 🎮 à tester (2026-12-14) |
+| `Spell4_Cast` (R : coup de pied) | [R_cas](Briar_Base_R_cas.md), [R_Cas_GemShine](Briar_Base_R_Cas_GemShine.md), [R_Cas_Mis](Briar_Base_R_Cas_Mis.md) | — | 🔧 généré et contrôlé sur captures (2026-12-14) ; revue Unity et jeu à faire |
+| `R_Missile` (R : vol de l'hémolithe) | [R_Mis](Briar_Base_R_Mis.md) (sur le projectile) | fin de course : [R_Mis_Expire](Briar_Base_R_Mis_Expire.md) | 🔧 idem |
+| `R_Hit` (R : le projectile touche) | — | [R_Mis_Tar](Briar_Base_R_Mis_Tar.md), [R_warning](Briar_Base_R_warning.md), [R_Global_Warning](Briar_Base_R_Global_Warning.md) | 🔧 idem |
+| `Spell4_Transform` (R : transformation) | [R_Cas_Ignition](Briar_Base_R_Cas_Ignition.md), [R_Cas_Jets](Briar_Base_R_Cas_Jets.md), [R_EyeGlow](Briar_Base_R_EyeGlow.md) | — | 🔧 idem |
+| `Spell4_Dash` (R : bond) | [R_Cas_BackJets_BlastOff](Briar_Base_R_Cas_BackJets_BlastOff.md), [R_BackJets](Briar_Base_R_BackJets.md), [R_BackJets_ChildParticle](Briar_Base_R_BackJets_ChildParticle.md) | — | 🔧 idem |
+| `R_Land` (R : arrivée) | — | [R_AoE](Briar_Base_R_AoE.md) (au sol), [R_tar](Briar_Base_R_tar.md) | 🔧 idem |
+| `R_Mark` (R : Hématomanie) | — | [R_Berserk_Target](Briar_Base_R_Berserk_Target.md) en boucle sur la proie | 🔧 idem |
 
 Le champ `anims` de chaque fiche dit à quelle(s) animation(s) l’effet appartient. Si le mod joue un jour une
 autre animation d’attaque, on ajoute sa fiche (`tools/LolVfx`, ex. `BA_Swipe_03`) et le FX correspondant.
@@ -42,6 +52,7 @@ Puis un bloc `emitter: <nom>` par émetteur (= un Particle System) :
 |---|---|
 | `attach` (en-tête) | `caster` (sur Briar), `target` (centre de la cible, tourné vers Briar), `targetGround` (au sol sous la cible), `bone <Os>` (sur un os du modèle, ex. `bone R_Hand`) |
 | `speed` (en-tête) | effet joué N fois plus vite, proportions LoL gardées (ex. traînées de frénésie : `speed: 3`) |
+| `rootRotation` (en-tête) | rotation `x y z` (°) d'un pivot sous lequel sont rangés les émetteurs (repère des missiles LoL : `90 0 0`) ; absente = aucun pivot |
 | `shape` | `quad` (carré face caméra), `stretched` (étiré selon la vitesse), `mesh <fichier .scb>` |
 | `texture`, `blend` | PNG (sans extension) ; `alpha` ou `additive` |
 | `order` | ordre de dessin (plus grand = dessiné par-dessus) |

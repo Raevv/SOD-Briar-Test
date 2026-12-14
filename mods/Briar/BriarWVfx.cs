@@ -18,6 +18,8 @@ namespace BriarMod
         public uint parent;      // netId of the entity the effect follows (0 = stays in the world)
         public Vector3 position;
         public Quaternion rotation;
+        public float speed;      // > 0: the effect moves forward (rotation) at this speed (m/s)... (E Chilling Scream missile)
+        public float distance;   // ... over this distance, then stops emitting
     }
 
     internal static class BriarWVfx
@@ -40,10 +42,12 @@ namespace BriarMod
             Writer<BriarFxMessage>.write = (w, m) =>
             {
                 w.WriteString(m.effect); w.WriteUInt(m.parent); w.WriteVector3(m.position); w.WriteQuaternion(m.rotation);
+                w.WriteFloat(m.speed); w.WriteFloat(m.distance);
             };
             Reader<BriarFxMessage>.read = r => new BriarFxMessage
             {
-                effect = r.ReadString(), parent = r.ReadUInt(), position = r.ReadVector3(), rotation = r.ReadQuaternion()
+                effect = r.ReadString(), parent = r.ReadUInt(), position = r.ReadVector3(), rotation = r.ReadQuaternion(),
+                speed = r.ReadFloat(), distance = r.ReadFloat()
             };
         }
 
@@ -83,11 +87,14 @@ namespace BriarMod
         }
 
         // Host: plays it here and sends it to every ready remote client.
-        internal static void Broadcast(string effect, Vector3 pos, Quaternion rot, Entity parent)
+        // Effect name conventions (E Chilling Scream): "<effect>#<tag>" = same VFX, the tag only picks other sounds
+        // (BriarSfx.FxSounds); "-<effect>" = stop the running copies of <effect> on 'parent' (they fade out).
+        // speed > 0: the effect moves forward along 'rot' at 'speed' m/s for 'distance' m (missile), every machine.
+        internal static void Broadcast(string effect, Vector3 pos, Quaternion rot, Entity parent, float speed = 0f, float distance = 0f)
         {
             if (!NetworkServer.active) return;
-            Play(effect, pos, rot, parent);
-            var msg = new BriarFxMessage { effect = effect, parent = parent != null ? parent.netId : 0u, position = pos, rotation = rot };
+            Play(effect, pos, rot, parent, speed, distance);
+            var msg = new BriarFxMessage { effect = effect, parent = parent != null ? parent.netId : 0u, position = pos, rotation = rot, speed = speed, distance = distance };
             int sent = 0;
             foreach (KeyValuePair<int, NetworkConnectionToClient> kv in NetworkServer.connections)
             {
@@ -96,7 +103,7 @@ namespace BriarMod
                 conn.Send(msg);
                 sent++;
             }
-            if (_logs++ < 12) BriarLog.Info($"FX {effect} at {pos} (follows {(parent != null ? parent.GetType().Name : "nothing")}), sent to {sent} client(s)");
+            if (_logs++ < 40) BriarLog.Info($"FX {effect} at {pos} (follows {(parent != null ? parent.GetType().Name : "nothing")}{(speed > 0f ? $", moves {distance:0.0}m at {speed:0}m/s" : "")}), sent to {sent} client(s)");
         }
 
         private static void OnMessage(BriarFxMessage m)
@@ -104,15 +111,70 @@ namespace BriarMod
             if (NetworkServer.active) return; // the host already played it
             Entity parent = null;
             if (m.parent != 0 && NetworkClient.spawned.TryGetValue(m.parent, out NetworkIdentity id) && id != null) parent = id.GetComponent<Entity>();
-            Play(m.effect, m.position, m.rotation, parent);
-            if (_logs++ < 12) BriarLog.Info($"FX {m.effect} received from the host");
+            Play(m.effect, m.position, m.rotation, parent, m.speed, m.distance);
+            if (_logs++ < 40) BriarLog.Info($"FX {m.effect} received from the host");
         }
 
-        private static void Play(string effect, Vector3 pos, Quaternion rot, Entity parent)
+        // Running copies that can be stopped ("-<effect>"), per (effect, parent).
+        private static readonly List<(string effect, Entity parent, GameObject go)> Running = new List<(string, Entity, GameObject)>();
+
+        private static void Play(string effect, Vector3 pos, Quaternion rot, Entity parent, float speed = 0f, float distance = 0f)
         {
-            try { BriarVfx.Play(effect, pos, rot, parent != null ? parent.transform : null); }
+            if (effect.StartsWith("-")) { Stop(effect.Substring(1), parent); return; }
+            if (effect == BriarRFx.AoE) BriarRFx.Clear(); // R landed: the dash jets end (every machine)
+            string vfx = effect.Split('#')[0];
+            try
+            {
+                if (speed > 0f)
+                {
+                    var mover = new GameObject("Briar_FxMover_" + vfx);
+                    mover.transform.SetPositionAndRotation(pos, rot);
+                    GameObject go = BriarVfx.Play(vfx, pos, rot, mover.transform);
+                    mover.AddComponent<FxMover>().Init(speed, distance, go);
+                }
+                else
+                {
+                    GameObject go = BriarVfx.Play(vfx, pos, rot, parent != null ? parent.transform : null);
+                    if (go != null && parent != null)
+                    {
+                        Running.RemoveAll(r => r.go == null);
+                        Running.Add((vfx, parent, go));
+                    }
+                }
+            }
             catch (System.Exception e) { BriarLog.Error("FX " + effect + " failed", e); }
             BriarSfx.OnFx(effect, parent); // sounds that go with this effect (host and every client)
+        }
+
+        private static void Stop(string effect, Entity parent)
+        {
+            int n = 0;
+            foreach (var r in Running)
+            {
+                if (r.go == null || r.effect != effect || r.parent != parent) continue;
+                foreach (ParticleSystem ps in r.go.GetComponentsInChildren<ParticleSystem>(true)) ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+                Object.Destroy(r.go, 1f);
+                n++;
+            }
+            Running.RemoveAll(r => r.go == null || (r.effect == effect && r.parent == parent));
+            if (n > 0 && _logs++ < 40) BriarLog.Info($"FX {effect} stopped ({n})");
+        }
+
+        // Moves an effect forward (missile), then stops its emitters and lets the particles fade.
+        internal class FxMover : MonoBehaviour
+        {
+            private float _speed, _left;
+            private GameObject _fx;
+            public void Init(float speed, float distance, GameObject fx) { _speed = speed; _left = distance; _fx = fx; Object.Destroy(gameObject, distance / Mathf.Max(0.1f, speed) + 2.5f); }
+            private void Update()
+            {
+                if (_left <= 0f) return;
+                float step = Mathf.Min(_left, _speed * Time.deltaTime);
+                transform.position += transform.forward * step;
+                _left -= step;
+                if (_left <= 0f && _fx != null)
+                    foreach (ParticleSystem ps in _fx.GetComponentsInChildren<ParticleSystem>(true)) ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+            }
         }
 
         // ---------------------------------------------------------------- frenzy look (every machine, local)
@@ -148,7 +210,7 @@ namespace BriarMod
             }
         }
 
-        public static void Clear() => Bones.Clear();
+        public static void Clear() { Bones.Clear(); Running.Clear(); }
 
         private static Transform FindDeep(Transform root, string name)
         {

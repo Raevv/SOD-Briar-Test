@@ -11,5 +11,7 @@
     <!-- Reusable LoL code (Flash/Ghost, item and rune stars), compiled into this mod: see mods/Shared/README.md -->
     <Compile Include="..\Shared\**\*.cs" Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
     <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(GameManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath><Private>False</Private></Reference>
+    <!-- NavMesh.Raycast: E Chilling Scream, walls behind knocked-back enemies -->
+    <Reference Include="UnityEngine.AIModule"><HintPath>$(GameManagedDir)\UnityEngine.AIModule.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
 </Project>
