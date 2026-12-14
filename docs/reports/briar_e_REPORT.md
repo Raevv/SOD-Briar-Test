@@ -11,7 +11,7 @@ Le mod est **compilé et déployé** dans `<Jeu>\Mods\Briar` : tu peux lancer le
 | Interactions | ✅ (code) | Passif : chaque dégât du E pose un cumul de saignement (dégâts infligés par le souvenir, comme le W) et les soins du E sont amplifiés par le passif. W : lancer le E **met fin à Blood Frenzy** (`BriarW.End`, recharge du W lancée). Q/W/attaques bloqués pendant la charge (canal du jeu). |
 | Réglages | ✅ | Toutes les valeurs dans `BriarESettings` (menu Mods → Briar → engrenage, fichier `QuickSave/Mods/<id>/BriarModBehaviour.chillingScream.json`), envoyées aux clients en co-op (`BriarNet`). |
 | Co-op | ⚠️ codé, non testé | Logique serveur ; canal, indicateur, animations : systèmes réseau du jeu ; effets et sons : `BriarFxMessage` (hôte → clients). |
-| Placement | ✅ (code) | Souvenir commun Rare (W ou E), comme Blood Frenzy, **et donné à Briar dans son emplacement E au début de chaque partie** (1,5 s après l'apparition, si E est libre). |
+| Placement | ✅ (code) | Souvenir commun Rare (W ou E), comme Blood Frenzy. **Arbre de constellations (ajouté le 2026-12-14 à ta demande)** : étoile Flexible **« Chilling Scream Starter »** (4 niveaux, 30/30/40/40 poussière, icône du E), comme « Blood Frenzy Starter » : Briar commence la partie avec le souvenir en E (W si E est pris), au niveau de l'étoile. Réglage « Toujours commencer la partie avec le E » (désactivé) pour l'avoir sans étoile. |
 | Animations | ✅ bundle ; ⚠️ non vues en jeu | `Spell3_Windup` (charge, 0,97 s jouée sur 1 s), `Spell3_ScreamToIdle` (cri partiel + retour au repos), `Spell3_BlastToIdle` (pleine charge + retour au repos), 1,73 s. Jouées par l'RPC d'animation du jeu (synchronisé). |
 | Icône | ✅ | `briare.dds` (déjà dans le bundle via `BuildIcons`), branchée sur le souvenir. |
 | Tooltip | ✅ (code) | Nom « Chilling Scream », description anglaise au même format que le Q/W (mots-clés en jaune, valeurs dynamiques `St_Briar_E::eHealTick/eMaxDamage/eWallDamage` avec icônes de stats et niveau). Même langue que le Q/W (anglais). |
@@ -24,7 +24,7 @@ Le mod est **compilé et déployé** dans `<Jeu>\Mods\Briar` : tu peux lancer le
 
 ## 2. Décisions prises à ta place
 
-1. **Placement** : un Traveler n'a pas d'emplacement E fixe (le jeu n'a que Q, R, Identité, Mouvement). J'ai fait comme le W : **souvenir commun Rare** (tous les Travelers peuvent le trouver, W ou E), et **Briar le reçoit dans son E au début de chaque partie** (réglage « Briar commence la partie avec le E », activé). Si tu préfères qu'il ne soit qu'un souvenir à trouver, décoche ce réglage.
+1. **Placement** : un Traveler n'a pas d'emplacement E fixe (le jeu n'a que Q, R, Identité, Mouvement). Comme le W : **souvenir commun Rare** (tous les Travelers peuvent le trouver, W ou E) + **étoile Flexible « Chilling Scream Starter »** qui le donne en E au début de la partie, au niveau de l'étoile. Le don automatique sans étoile (première version) est devenu un réglage désactivé par défaut, renommé `alwaysStartWithE` (l'ancien `giveAtRunStart` de ton fichier est ignoré).
 2. **Sort du jeu cloné** : le souvenir *Stygian Rush* (`St_E_StygianRush`/`Ai_E_StygianRush`) pour son système de charge natif (`ChargingChannel`) : indicateur de visée, jauge de charge, relance par la touche du sort (comme *Precision Shot*), tout déjà synchronisé par le jeu. Ses effets et sons d'origine sont coupés.
 3. **Direction figée** au lancement (LoL : « direction ciblée au moment du lancement ») : l'indicateur ne suit plus la souris pendant la charge.
 4. **Recharge** : 16 s, démarrée au lancement de la charge (comportement natif des sorts chargés du jeu), pas à la relance (écart ≤ 1 s).
@@ -50,7 +50,7 @@ Le mod est **compilé et déployé** dans `<Jeu>\Mods\Briar` : tu peux lancer le
 
 ## 4. Test de chargement (2 cycles, lancés par moi via Steam, puis fermés)
 
-Cycle 1 (après le premier déploiement) et cycle 2 (version finale) : menu principal atteint (`Current scene: Title`), **0 exception**, seules lignes « failed » : le bruit connu des étoiles au démarrage (`GetByShortTypeName failed with name: Se_Star_Briar_*`, avant le chargement du mod, déjà documenté). Extrait du cycle 2 :
+Cycle 1 (après le premier déploiement), cycle 2 et cycle 3 (après l'ajout de l'étoile : `17 Briar stars registered`, `Cloned Se_Star_Aurena_F_CR_EarnGold -> Se_Star_Briar_F_ChillingScream`, build `0.1.0-0eafefa6`) : menu principal atteint (`Current scene: Title`), **0 exception**, seules lignes « failed » : le bruit connu des étoiles au démarrage (`GetByShortTypeName failed with name: Se_Star_Briar_*`, avant le chargement du mod, déjà documenté). Extrait du cycle 2 :
 
 ```
 [Briar] Build 0.1.0-013c43fd
@@ -68,7 +68,7 @@ Note : lancer `Shape of Dreams.exe` directement fait relancer le jeu par Steam e
 ## 5. À tester ce soir (dans l'ordre)
 
 Console : touche `` ` `` (Developer Mode). Lire ensuite le log : `.\tools\log.cmd -Extra "E |E:|FX |SFX"`.
-1. Lancer une partie avec Briar : vérifier que **Chilling Scream est dans l'emplacement E** (icône, tooltip : texte et valeurs) ; log `E: Chilling Scream (level 1) given to Briar in the E slot`.
+1. Lobby, constellations de Briar, onglet Flexible : l'étoile **« Chilling Scream Starter »** (icône du E, texte) ; l'acheter (ou `briar_stars_unlock`) et l'équiper. Lancer une partie : **Chilling Scream dans l'emplacement E** au niveau de l'étoile (icône, tooltip : texte et valeurs) ; log `Chilling Scream star: memory level N given (E)`. Avec les deux étoiles « Starter » : W en W, E en E.
 2. `briar_e_fx` : tous les effets et sons du E devant Briar, sans dégâts (charge, flash, cri pleine charge, impact, mur). Dire si quelque chose est mal orienté, trop grand, mal placé.
 3. `briar_e_test` : remet le E prêt, fait apparaître 3 cibles devant toi (2,5 / 4,5 / 5,5 m) et 1 cible à 2 m d'un mur, et te tourne vers elle. (Avec un autre monstre : `briar_e_test Mon_RedGiant`.)
 4. E puis **relance rapide** (appuyer E à nouveau ou clic gauche) : cri court, dégâts faibles, ralentissement, pas de projection. Log `E release: charge xx%` et `E hit ...`.
@@ -90,7 +90,7 @@ Réglages : menu Mods → Briar → engrenage, section « Chilling Scream ».
   .\tools\deploy.cmd -Mod Briar -Build
   ```
   (les bundles sont générés, non versionnés : les reconstruire depuis `main` enlève les clips/effets/sons du E ; le mod de `main` ne fait de toute façon pas référence à eux).
-- Désactiver seulement le don au début de partie : réglage « Briar commence la partie avec le E ».
+- Sans l'étoile, le E ne vient qu'en souvenir trouvé (réglage « Toujours commencer la partie avec le E » pour le donner quand même). Retirer l'étoile de l'arbre : la déséquiper dans le lobby ; `briar_stars_reset` rend la poussière de toutes les étoiles de Briar.
 - Supprimer la branche : `git branch -D feature/briar-e` puis `git push origin --delete feature/briar-e`.
 - Si l'enregistrement du E échoue en jeu, le reste de Briar continue de fonctionner (erreur journalisée `E Chilling Scream registration failed`, le E est simplement absent).
 

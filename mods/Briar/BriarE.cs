@@ -8,8 +8,9 @@
 // units (speed 1800); if they hit a wall, they take bonus magic damage, are knocked up and stunned 1.5 s.
 // Casting it ends Blood Frenzy (W). Damage applies Crimson Curse's bleed (passive), heals are amplified by it.
 //
-// Here: a common memory (like Blood Frenzy: Rare, in every Traveler's pool, W or E slot), and Briar starts each run with
-// it in her E slot (setting). St_Briar_E (trigger, clone of the memory St_E_StygianRush, a charged dash) spawns
+// Here: a common memory (like Blood Frenzy: Rare, in every Traveler's pool, W or E slot); Briar starts the run with it in
+// her E slot with the Flexible star "Chilling Scream Starter" (BriarLoadout, like Blood Frenzy) or the setting alwaysStartWithE.
+// St_Briar_E (trigger, clone of the memory St_E_StygianRush, a charged dash) spawns
 // Ai_Briar_E (clone of Ai_E_StygianRush) which runs the charge with the game's own ChargingChannel: recast = press the
 // skill key again (or left click), the aim indicator, the charge gauge and the cast animation are the game's, networked.
 // Everything else is server-side here; visuals/sounds go to every client through BriarFxMessage (BriarWVfx.Broadcast).
@@ -236,9 +237,9 @@ namespace BriarMod
     public class BriarESettings : ModConfig
     {
         [Header("Chilling Scream (E)")]
-        [LabelText("Briar commence la partie avec le E")]
-        [Description("Le souvenir Chilling Scream est placé dans l'emplacement E de Briar au début de chaque partie (s'il est libre). Le sort reste aussi un souvenir commun que tous les Travelers peuvent trouver.")]
-        public bool giveAtRunStart = true;
+        [LabelText("Toujours commencer la partie avec le E")]
+        [Description("Sans l'étoile Flexible « Chilling Scream Starter » : le souvenir est placé au niveau 1 dans l'emplacement E de Briar au début de chaque partie (s'il est libre). Désactivé par défaut : comme Blood Frenzy, le E vient de l'étoile (ou se trouve comme souvenir commun).")]
+        public bool alwaysStartWithE = false;
 
         [LabelText("Coût : % des PV actuels")] [Description("LoL : 5. Ne tue jamais.")]
         public float healthCostPercent = 5f;
@@ -324,7 +325,7 @@ namespace BriarMod
             BriarLog.Info($"E settings: dmg {S.damageLevel1}(+{S.damagePerLevel}) +{S.damageAdPercent}% AD +{S.damageApPercent}% AP (min {S.minDamagePercentOfMax}%), " +
                           $"charge {S.chargeTime}s, DR {S.damageReductionPercent}%, heal {S.healTickPercentLevel1}%(+{S.healTickPercentPerLevel}) /{S.healInterval}s, " +
                           $"range {S.rangeMin}-{S.rangeMax}m x {S.width}m at {S.missileSpeed}m/s, slow {S.slowPercent}% {S.slowDuration}s, " +
-                          $"knockback {S.knockbackDistance}m, wall {S.wallDamageLevel1}(+{S.wallDamagePerLevel}) stun {S.wallStunDuration}s, cd {S.cooldownLevel1}, start in E {S.giveAtRunStart}");
+                          $"knockback {S.knockbackDistance}m, wall {S.wallDamageLevel1}(+{S.wallDamagePerLevel}) stun {S.wallStunDuration}s, cd {S.cooldownLevel1}, always start with E {S.alwaysStartWithE}");
         }
 
         // The memory in the W or E slot (null if the hero doesn't have it).
@@ -396,11 +397,12 @@ namespace BriarMod
             BriarLog.Info($"E wall hit {e.GetType().Name}: +{bonus:0} magic dmg, knock-up + stun {S.wallStunDuration}s");
         }
 
-        // Server tick: Briar gets the memory in her E slot at the start of the run (once per hero object).
+        // Server tick, only with the setting alwaysStartWithE (default: off; the Flexible star "Chilling Scream Starter" gives it,
+        // BriarScreamStartLogic): Briar gets the memory in her E slot at the start of the run (once per hero object).
         public static void Tick()
         {
             if (!NetworkServer.active) { if (Given.Count > 0 || Seen.Count > 0) { Given.Clear(); Seen.Clear(); } return; }
-            if (!S.giveAtRunStart || BriarRegistry.EPrefab == null) return;
+            if (!S.alwaysStartWithE || BriarRegistry.EPrefab == null) return;
             ActorManager am = NetworkedManagerBase<ActorManager>.softInstance;
             if (am == null) return;
             foreach (Hero hero in am.allHeroes)
