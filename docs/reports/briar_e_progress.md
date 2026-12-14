@@ -3,7 +3,7 @@
 Branche : `feature/briar-e` (créée depuis main 602a4d0, arbre propre, pas de stash).
 
 ## Étape en cours
-8. Documentation (fiches, guides, CLAUDE.md), 2e test de chargement, rapport final.
+Terminé : rapport final `docs/reports/briar_e_REPORT.md`.
 
 ## Fait
 1. Branche créée et poussée. Lectures faites.
@@ -12,7 +12,8 @@ Branche : `feature/briar-e` (créée depuis main 602a4d0, arbre propre, pas de s
 4. SFX : 17 clips (12 events), vérifiés (non vides, durées), bundle.
 5. Animations : Spell3_Windup, Spell3_ScreamToIdle, Spell3_BlastToIdle dans briar.bundle.
 6. Code : BriarE.cs, BriarEFx.cs, registre, textes, réseau, commandes ; build sans nouvel avertissement ; deploy.
-7. Test de chargement 1 : menu principal atteint, 0 erreur, E enregistré.
+7. Tests de chargement 1 et 2 : menu principal atteint, 0 exception, E enregistré.
+8. Docs (fiches, guides, CLAUDE.md) et rapport.
 
 ## Reste
-- Docs + rapport ; 2e test de chargement après les derniers changements.
+- Rien (tests en partie par l'utilisateur : voir le rapport §5).
