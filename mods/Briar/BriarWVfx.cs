@@ -121,6 +121,7 @@ namespace BriarMod
         private static void Play(string effect, Vector3 pos, Quaternion rot, Entity parent, float speed = 0f, float distance = 0f)
         {
             if (effect.StartsWith("-")) { Stop(effect.Substring(1), parent); return; }
+            if (effect == BriarRFx.AoE) BriarRFx.Clear(); // R landed: the dash jets end (every machine)
             string vfx = effect.Split('#')[0];
             try
             {
