@@ -19,6 +19,7 @@
 // Every number: BriarRSettings (mod settings menu, BriarModBehaviour.certainDeath.json), sent to co-op clients by BriarNet.
 
 using System.Collections.Generic;
+using DewInternal;
 using System.Linq;
 using System.Reflection;
 using BriarMod;

@@ -4,13 +4,14 @@ using UnityEngine;
 namespace BriarMod
 {
     // Entry point, loaded by the game's mod loader (Dew.Core/DewMod.cs).
-    public class BriarModBehaviour : ModBehaviour
+    public partial class BriarModBehaviour : ModBehaviour
     {
         // Mod settings (Mods -> Briar -> gear): passive values. Loaded by the game before Awake,
         // saved as QuickSave/Mods/<id>/BriarModBehaviour.passive.json. Keep the field name.
         public BriarPassiveSettings passive = new BriarPassiveSettings();
         public BriarQSettings headRush = new BriarQSettings(); // BriarModBehaviour.headRush.json
         public BriarWSettings bloodFrenzy = new BriarWSettings(); // BriarModBehaviour.bloodFrenzy.json
+        public BriarRSettings certainDeath = new BriarRSettings(); // BriarModBehaviour.certainDeath.json (R)
 
         public override void OnConfigChanged()
         {
@@ -20,6 +21,7 @@ namespace BriarMod
             BriarPassive.Apply(passive);
             BriarQTuning.Apply(headRush);
             BriarW.Apply(bloodFrenzy);
+            BriarR.Apply(certainDeath);
             BriarNet.Resend(); // host: send the new values to the clients
         }
 
@@ -34,6 +36,7 @@ namespace BriarMod
             BriarPassive.Apply(passive);
             BriarQTuning.Apply(headRush);
             BriarW.Apply(bloodFrenzy);
+            BriarR.Apply(certainDeath);
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
             BriarVfx.Load(mod.path);   // assets/briar_vfx.bundle, built by tools/build-vfx.ps1
             BriarSfx.Load(mod.path);   // assets/briar_sfx.bundle, built by tools/build-sfx.ps1
@@ -59,6 +62,8 @@ namespace BriarMod
             catch (System.Exception e) { BriarLog.Error("Net tick failed", e); }
             try { BriarW.Tick(); }
             catch (System.Exception e) { BriarLog.Error("W tick failed", e); }
+            try { BriarR.Tick(); }
+            catch (System.Exception e) { BriarLog.Error("R tick failed", e); }
             try { BriarW.ClientTick(); }
             catch (System.Exception e) { BriarLog.Error("W client tick failed", e); }
             try { BriarPassive.Tick(); }
@@ -80,6 +85,7 @@ namespace BriarMod
         {
             BriarNet.Shutdown();
             BriarW.Clear();
+            BriarR.Clear();
             BriarPassive.Clear();
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             if (BriarRegistry.CoroutineHost == this) BriarRegistry.CoroutineHost = null;
