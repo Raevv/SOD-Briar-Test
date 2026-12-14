@@ -3,7 +3,7 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
-**Statut** : 🔧 en revue Unity
+**Statut** : ✅ validé dans Unity et en jeu (2026-12-14)
 
 ## Résumé
 
@@ -31,6 +31,7 @@ Durée totale estimée : **0.2 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-14 | Version initiale (valeurs LoL converties) | attache, `scale: 1.25`, TODO traités (voir ci-dessus) |
+| 2026-12-14 | « Validé » (Unity), « ça fonctionne » (jeu, solo) | branché : `BriarQFx` (lancement `Ai_Briar_Q.OnCreate`, impact `OnFinish`, envoyé par l'hôte) ; statut ✅ |
 
 ## Données (lues par le générateur Unity)
 

@@ -3,7 +3,7 @@
 > Fiche générée par `tools/LolVfx` depuis `skin0.py`, puis complétée à la main. **Source de vérité** :
 > chaque ajustement validé est reporté ici (bloc `vfx` en bas), puis les prefabs sont régénérés.
 
-**Statut** : 🔧 en revue Unity
+**Statut** : ✅ validé dans Unity et en jeu (2026-12-14)
 
 ## Résumé
 
@@ -40,6 +40,7 @@ Durée totale estimée : **5.8048 s**.
 | 2026-12-14 | contrôle des captures : rubans invisibles | `color` alpha 0 → 1 sur les 4 rubans (la constante LoL à alpha 0 annulait la courbe) |
 | 2026-12-14 | « des animations se jouent sur Briar au lieu de la cible… la boule en dessous dure trop longtemps après la fin de l'impact » | `attach: targetGround` ; durées raccourcies : lueur 5 → 0,6 s, rubans 2 → 0,6 s, orbe 1,5 → 0,8 s avec fondu de sortie |
 | 2026-12-14 | « la sphère est sous la cible au lieu d'être au milieu (au niveau de sa ceinture)… il faut la remonter » | `attach: target` (centre, 0,9 m) ; orbe face caméra au lieu du décalque au sol |
+| 2026-12-14 | « Validé » (Unity), « ça fonctionne » (jeu, solo) | branché : `BriarQFx` (lancement `Ai_Briar_Q.OnCreate`, impact `OnFinish`, envoyé par l'hôte) ; statut ✅ |
 
 ## Données (lues par le générateur Unity)
 

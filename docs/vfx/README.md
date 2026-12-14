@@ -27,7 +27,7 @@ Animations d’attaque réellement jouées par le mod (`mods/Briar/BriarAnimatio
 | `W_Cast` (lancement de Blood Frenzy) | [W_Frenzy_Activate](Briar_Base_W_Frenzy_Activate.md), [Z_Frenzy_Daggers_Spawn](Briar_Base_Z_Frenzy_Daggers_Spawn.md) | — | ✅ validé dans Unity et en jeu (2026-12-13) |
 | `W_Zone` (zone de chaque attaque de frénésie) | — | au sol : [W_Frenzy_AoE](Briar_Base_W_Frenzy_AoE.md) + [W_Frenzy_AoE_ChildParticle](Briar_Base_W_Frenzy_AoE_ChildParticle.md) ; ennemis secondaires : [W_AoE_Tar](Briar_Base_W_AoE_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-13) |
 | `W_Snack` (Snack Attack) | — | [W_Bite_Tar](Briar_Base_W_Bite_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-13) |
-| `Spell1_MidExit` (Q Head Rush) | lancement et bond : [Q_Tell](Briar_Base_Q_Tell.md) | impact : [Q_Tar](Briar_Base_Q_Tar.md) (au sol) + [Q_Chest_Tar](Briar_Base_Q_Chest_Tar.md) | 🔧 en revue Unity |
+| `Spell1_MidExit` (Q Head Rush) | — | lancement : [Q_Tell](Briar_Base_Q_Tell.md) (centre de la cible) ; impact : [Q_Tar](Briar_Base_Q_Tar.md) (au sol) + [Q_Chest_Tar](Briar_Base_Q_Chest_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-14) |
 
 Le champ `anims` de chaque fiche dit à quelle(s) animation(s) l’effet appartient. Si le mod joue un jour une
 autre animation d’attaque, on ajoute sa fiche (`tools/LolVfx`, ex. `BA_Swipe_03`) et le FX correspondant.

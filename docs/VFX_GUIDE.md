@@ -356,6 +356,9 @@ Traductions fréquentes : taille → `scale` (tout l'effet) ou `size` (un émett
 | Traînée qui finit après l'animation (attaques accélérées) | effet à vitesse fixe, animation accélérée par la vitesse d'attaque | `speed: N` dans la fiche et/ou `BriarVfx.SetSpeed` en jeu |
 | Héros absent du lobby après ajout d'emplacements d'effet | `GetComponentsInChildren` puis `DestroyImmediate` : on lisait un enfant déjà détruit → exception → enregistrement annulé | ne parcourir que les enfants directs, à l'envers |
 | `spawn: 0xee39916f` dans un premier jet | forme Legacy sans nom (hachage) | LolVfx la traite comme `VfxShapeLegacy` : `emitOffset` ajouté à `offset` |
+| Ruban LoL (`VfxPrimitiveArbitraryTrail`) dessiné comme des carrés | primitive non gérée | clé `trail: ribbon` (module Trails de Unity, ruban ; écrite par LolVfx depuis 2026-12-14) ; pas de défilement d’UV ni de flipbook sur le ruban |
+| Émetteur invisible alors que sa courbe de couleur va jusqu’à alpha 1 | `color` (constante LoL) à alpha 0 : le générateur la **multiplie** par la courbe, LoL l’ignore quand une courbe existe | mettre l’alpha de `color` à 1 dans la fiche (rubans de `Q_Tell`, 2026-12-14) |
+| Effet « sur Briar » qui doit marquer la cible | `_Tell` = annonce **pour la cible** ; le script du sort LoL n’est pas extrait, l’attache est déduite | vérifier dans la scène (§7) ; l’animation (`animations/skin0.py`) ne donne que les effets d’animation, pas ceux du script |
 
 ---
 

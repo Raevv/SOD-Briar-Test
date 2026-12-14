@@ -35,6 +35,7 @@ Méthode validée sur les auto-attaques de Briar (2026-12-13, branche `feature/s
 - `rawClip` ignore `DewAudioClip.volume` : `PlayOn` reporte le volume du groupe dans `volumeMultiplier`.
 - **Sons de retour du jeu** (`FeedbackManager` : `dealDmg`, `dealDmgCrit`, `dealDmgDot`, `healNormal`…) : joués chez le joueur local pour **chaque** dégât et soin qu'il inflige. Un effet à ticks rapides (saignement du passif) en remplit le mix. Solution : infliger et soigner les ticks avec l'acteur de la compétence (`St_Briar_P`) et sauter ces sons par un patch (`Patch_FeedbackManager_SkipBleedTicks`, dans `BriarSfx.cs`).
 - Les scripts `.ps1` avec accents doivent être en UTF-8 **avec BOM** (Windows PowerShell 5.1).
+- Les sons d’un sort ne sont pas forcément dans l’animation : `animations/skin0.py` (événements `SoundEventData` avec leur image) ne contient aucun son du Q ; ils viennent du script du sort (`OnCast`) ou d’un effet (`soundPersistentDefault` d’un `VfxSystemDefinitionData`). Un son de lancement se branche alors sur le début du clip (`OnAbilityClip`), un son d’effet sur l’effet (`FxSounds`).
 - Ne jamais versionner les `.wav`/`.wem`, `Assets/LoL/` ni les `.bundle` (assets Riot).
 
 ## AJOUTER LES SONS D'UN SORT
