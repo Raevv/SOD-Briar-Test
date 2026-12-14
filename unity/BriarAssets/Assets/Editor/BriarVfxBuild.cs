@@ -347,6 +347,10 @@ public static class BriarVfxBuild
         if (e.Get("ground") == "true")
         {
             go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            // Under a rootRotation pivot (LoL missile frame): still flat on the ground of the effect's root (2026-12-14, R).
+            if (s.rootRotation != null)
+                go.transform.localRotation = Quaternion.Inverse(Quaternion.Euler(s.rootRotation[0], s.rootRotation[1],
+                    s.rootRotation.Length > 2 ? s.rootRotation[2] : 0f)) * Quaternion.Euler(90f, 0f, 0f);
         }
         if (e.Has("drag"))
         {
