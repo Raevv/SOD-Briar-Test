@@ -7,11 +7,11 @@
 
 ## Résumé
 
-Annonce rouge et noire du Q *Head Rush* : orbe sombre et lueur pourpre autour de Briar, et quatre rubans tranchants qui montent et la suivent pendant le bond.
+Marque rouge et noire du Q *Head Rush* sur la cible : orbe sombre au sol, lueur pourpre et quatre rubans tranchants qui montent, du lancement à l'impact.
 
 - **Quand** : lancement du Q (`Spell1_MidExit`), pendant tout le bond.
-- **Où** : sur Briar (`caster`), suit l'entité.
-- **Branchement dans le mod** : joué sur Briar au lancement (`Ai_Briar_Q.OnCreate`, toutes les machines), arrêté à l'impact.
+- **Où** : au sol sous la cible (`targetGround`) : marque l'ennemi visé.
+- **Branchement dans le mod** : joué sur la cible au lancement (`Ai_Briar_Q.OnCreate`), arrêté à l'impact.
 
 ## Émetteurs
 
@@ -38,12 +38,13 @@ Durée totale estimée : **5.8048 s**.
 |---|---|---|
 | 2026-12-14 | Version initiale (valeurs LoL converties) | attache, `scale: 1.25`, TODO traités (voir ci-dessus) |
 | 2026-12-14 | contrôle des captures : rubans invisibles | `color` alpha 0 → 1 sur les 4 rubans (la constante LoL à alpha 0 annulait la courbe) |
+| 2026-12-14 | « des animations se jouent sur Briar au lieu de la cible… la boule en dessous dure trop longtemps après la fin de l'impact » | `attach: targetGround` ; durées raccourcies : lueur 5 → 0,6 s, rubans 2 → 0,6 s, orbe 1,5 → 0,8 s avec fondu de sortie |
 
 ## Données (lues par le générateur Unity)
 
 ```vfx
 effect: Briar_Base_Q_Tell
-attach: caster
+attach: targetGround
 anims: Spell1_MidExit
 scale: 1.25
 
@@ -52,7 +53,7 @@ emitter: glow_small
   texture: briar_base_alpha_backdrop
   blend: additive
   order: 15
-  emitterDuration: 5
+  emitterDuration: 0.6  # LoL 5 (shortened: ends with the impact)
   rate: 6
   countRandom: 0.006..1
   lifetime: 0.8
@@ -73,12 +74,12 @@ emitter: blackOrb_main
   blend: alpha
   order: -2
   ground: true  # LoL isGroundLayer (decal)
-  emitterDuration: 2
+  emitterDuration: 0.8
   burst: 1
-  lifetime: 1.5
+  lifetime: 0.8  # LoL 1.5
   size: 0.8 0.8 0.8
   color: 1 1 1 1
-  colorCurve: 0=0.5961 0.5961 0.5961 1 | 0.44=0.851 0.851 0.851 1 | 0.5006=1 1 1 1
+  colorCurve: 0=0.5961 0.5961 0.5961 1 | 0.44=0.851 0.851 0.851 1 | 0.5006=1 1 1 1 | 0.75=1 1 1 1 | 1=1 1 1 0
   facing: camera
 
 emitter: Core_Hor
@@ -87,7 +88,7 @@ emitter: Core_Hor
   blend: alpha
   order: 40
   trail: ribbon   # LoL VfxPrimitiveArbitraryTrail (Unity Trails module, ribbon)
-  emitterDuration: 2
+  emitterDuration: 0.6  # LoL 2
   rate: 300
   lifetime: 0.5
   linger: 1
@@ -109,7 +110,7 @@ emitter: Core_Vert
   blend: alpha
   order: 40
   trail: ribbon   # LoL VfxPrimitiveArbitraryTrail (Unity Trails module, ribbon)
-  emitterDuration: 2
+  emitterDuration: 0.6  # LoL 2
   rate: 300
   lifetime: 0.5
   linger: 1
@@ -132,7 +133,7 @@ emitter: DarkBG
   blend: alpha
   order: -1
   trail: ribbon   # LoL VfxPrimitiveArbitraryTrail (Unity Trails module, ribbon)
-  emitterDuration: 2
+  emitterDuration: 0.6  # LoL 2
   rate: 300
   lifetime: 1
   linger: 1
@@ -154,7 +155,7 @@ emitter: Core_Hor1
   blend: additive
   order: 50
   trail: ribbon   # LoL VfxPrimitiveArbitraryTrail (Unity Trails module, ribbon)
-  emitterDuration: 2
+  emitterDuration: 0.6  # LoL 2
   rate: 300
   lifetime: 0.25
   linger: 1
