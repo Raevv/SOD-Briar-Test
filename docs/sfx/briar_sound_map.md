@@ -38,6 +38,24 @@ Pas d'événement son dans l'animation (`animations/skin0.py`) : dans LoL, `OnCa
 | `q_cast` | `Play_sfx_Briar_BriarQ_OnCast` (203196549) | début du bond (clip `Spell1_MidExit`) | `BriarSfx.OnAbilityClip`, chaque machine |
 | `q_impact` | `Play_sfx_Briar_BriarQ_hit_vfx` (2926153695) | impact | avec `Briar_Base_Q_Chest_Tar` (`BriarSfx.FxSounds`), envoyé par l'hôte |
 
+## E Chilling Scream (utilisés par le mod, 2026-12-14, à tester en jeu)
+
+Dans `animations/skin0.py`, seul `Play_sfx_Briar_BriarEMis_missilecast` est un événement d'animation (clip `spell3_scream`, image 0). Les autres viennent du script du sort (`OnCast`, cri `small`/`large`, `OnHit`) ou d'un effet (`soundPersistentDefault` : `EMisStrong_cast_charge` = `Briar_Base_E_Charge_Up`, `EMis_missilelaunch` = `E_mis`, `EMisStrong_missilelaunch_charged` = `E_Mis_Max`, `EKnockback_buffcast` = `E_Mis_Collision_Tar`). Tout est joué avec les effets envoyés par l'hôte (`BriarSfx.FxSounds`), donc entendu par tous.
+`_self` / `_other` : version « joueur » (stéréo) pour votre propre Briar, version « autres » sinon (`BriarSfx.OnFx`, suffixe `_*`).
+
+| Groupe | Event | Moment | Variantes |
+|---|---|---|---|
+| `e_cast` | `Play_sfx_Briar_BriarE_OnCast` (439754593) | début de la charge | 1 (3,56 s) |
+| `e_charge` | `Play_sfx_Briar_BriarEMisStrong_cast_charge` (1091939249) | début de la charge (son de `E_Charge_Up`) | 2 |
+| `e_scream` | `Play_sfx_Briar_BriarEMis_missilecast` (375044477) | départ du cri | 1 |
+| `e_scream_small_self` / `_other` | `..._BriarEMis_missilecast_small_self` (2990329022) / `_other` (1746877574) | départ du cri, charge partielle | 1 / 1 |
+| `e_scream_large_self` / `_other` | `..._BriarEMis_missilecast_large_self` (3195834998) / `_other` (1582340286) | départ du cri, pleine charge | 3 / 3 |
+| `e_launch` / `e_launch_max` | `..._BriarEMis_missilelaunch` (3811360857) / `..._BriarEMisStrong_missilelaunch_charged` (1505478577) | projectile (`E_mis` / `E_Mis_Max`) | 1 / 1 |
+| `e_hit` / `e_hit_max` | `..._BriarEMis_OnHit` (4198118010) / `..._BriarEMisStrong_OnHit` (1269301111) | chaque ennemi touché | 1 / 1 |
+| `e_wall` | `..._BriarEKnockback_buffcast` (575698162) | ennemi projeté contre un mur | 1 |
+
+Non utilisés : `Stop_sfx_Briar_BriarEMis_missilelaunch` / `Stop_..._missilelaunch_charged` (pas de son ; le son du projectile se termine seul).
+
 ## Table complète
 
 | Event | ID | Fichiers (`conteneur/son (durée)`) |

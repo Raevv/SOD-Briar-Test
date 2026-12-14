@@ -12,6 +12,7 @@ namespace BriarMod
         public BriarQSettings headRush = new BriarQSettings(); // BriarModBehaviour.headRush.json
         public BriarWSettings bloodFrenzy = new BriarWSettings(); // BriarModBehaviour.bloodFrenzy.json
         public BriarRSettings certainDeath = new BriarRSettings(); // BriarModBehaviour.certainDeath.json (R)
+        public BriarESettings chillingScream = new BriarESettings(); // BriarModBehaviour.chillingScream.json
 
         public override void OnConfigChanged()
         {
@@ -22,6 +23,7 @@ namespace BriarMod
             BriarQTuning.Apply(headRush);
             BriarW.Apply(bloodFrenzy);
             BriarR.Apply(certainDeath);
+            BriarE.Apply(chillingScream);
             BriarNet.Resend(); // host: send the new values to the clients
         }
 
@@ -37,6 +39,7 @@ namespace BriarMod
             BriarQTuning.Apply(headRush);
             BriarW.Apply(bloodFrenzy);
             BriarR.Apply(certainDeath);
+            BriarE.Apply(chillingScream);
             BriarModel.Load(mod.path); // assets/briar.bundle, built by tools/build-assets.ps1
             BriarVfx.Load(mod.path);   // assets/briar_vfx.bundle, built by tools/build-vfx.ps1
             BriarSfx.Load(mod.path);   // assets/briar_sfx.bundle, built by tools/build-sfx.ps1
@@ -64,6 +67,8 @@ namespace BriarMod
             catch (System.Exception e) { BriarLog.Error("W tick failed", e); }
             try { BriarR.Tick(); }
             catch (System.Exception e) { BriarLog.Error("R tick failed", e); }
+            try { BriarE.Tick(); } // Briar gets Chilling Scream in E at the start of a run (server)
+            catch (System.Exception e) { BriarLog.Error("E tick failed", e); }
             try { BriarW.ClientTick(); }
             catch (System.Exception e) { BriarLog.Error("W client tick failed", e); }
             try { FrenzyHudTick(); } // briar_frenzy live view
@@ -88,6 +93,7 @@ namespace BriarMod
             BriarNet.Shutdown();
             BriarW.Clear();
             BriarR.Clear();
+            BriarE.Clear();
             BriarPassive.Clear();
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             if (BriarRegistry.CoroutineHost == this) BriarRegistry.CoroutineHost = null;
@@ -241,6 +247,78 @@ namespace BriarMod
             St_Briar_W w = Dew.CreateSkillTrigger(BriarRegistry.WPrefab, hero.position, 1, DewPlayer.local);
             hero.Skill.EquipSkill(loc, w, ignoreCanReplace: true);
             BriarLog.Info($"briar_w_give: Blood Frenzy in {loc} of {hero.GetType().Name}");
+        }
+
+        // ---------------------------------------------------------------- E Chilling Scream tests
+        [ConsoleCommand("Briar: E test: gives Chilling Scream in E if missing, resets its cooldown, spawns 3 targets in front (2.5/4.5/5.5 m) and 1 near a wall, then turns you toward it (host only)", "briar_e_test")]
+        private void ETestCommand() => ETestCommand("Mon_Forest_Hound");
+
+        [ConsoleCommand("Briar: E test with the given monster, e.g. briar_e_test Mon_RedGiant (host only)", "briar_e_test")]
+        private void ETestCommand(string monster)
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null || !Mirror.NetworkServer.active || BriarRegistry.EPrefab == null) { BriarLog.Warn("briar_e_test: needs a run, as host (and the E registered)"); return; }
+            St_Briar_E e = BriarE.EOf(hero);
+            if (e == null)
+            {
+                e = Dew.CreateSkillTrigger(BriarRegistry.EPrefab, hero.position, 1, DewPlayer.local);
+                hero.Skill.EquipSkill(HeroSkillLocation.E, e, ignoreCanReplace: true);
+            }
+            BriarE.ResetCooldown(e);
+            Entity prefab = DewResources.GetByShortTypeName<Entity>(monster) ?? DewResources.GetByShortTypeName<Entity>("Mon_RedGiant");
+            if (prefab == null) { BriarLog.Warn($"briar_e_test: no entity named {monster}"); return; }
+            Entity Spawn(Vector3 pos, Vector3 face) => Dew.SpawnEntity(prefab, pos, Quaternion.LookRotation(face),
+                NetworkedManagerBase<ActorManager>.instance.serverActor, DewPlayer.creep, hero.level);
+            Vector3 fwd = hero.transform.forward; fwd.y = 0f; fwd.Normalize();
+            foreach (float d in new[] { 2.5f, 4.5f, 5.5f }) Spawn(hero.position + fwd * d, -fwd);
+            // Nearest wall (navmesh edge) within 12 m over 24 directions: a target 2 m before it, on the line from Briar.
+            float best = float.MaxValue; Vector3 wallDir = Vector3.zero, wallPos = Vector3.zero;
+            for (int i = 0; i < 24; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, i * 15f, 0f) * Vector3.forward;
+                if (UnityEngine.AI.NavMesh.Raycast(hero.agentPosition, hero.agentPosition + dir * 12f, out UnityEngine.AI.NavMeshHit hit, UnityEngine.AI.NavMesh.AllAreas)
+                    && hit.distance > 3.5f && hit.distance < best) { best = hit.distance; wallDir = dir; wallPos = hit.position; }
+            }
+            string wall = "no wall within 12 m (move near a wall and retry)";
+            if (best < float.MaxValue)
+            {
+                Vector3 p = wallPos - wallDir * 2f;
+                Spawn(p, -wallDir);
+                hero.Control.Rotate(wallDir, immediately: true);
+                wall = $"wall {best:0.0} m away, target at {best - 2f:0.0} m: you now face it, cast E toward it at full charge";
+            }
+            BriarLog.Info($"briar_e_test: E ready ({BriarE.Describe()}); {monster} x3 in front at 2.5/4.5/5.5 m (before turning); {wall}");
+        }
+
+        [ConsoleCommand("Briar: resets the cooldown of Chilling Scream (E) (host only)", "briar_e_reset")]
+        private void EResetCommand()
+        {
+            St_Briar_E e = BriarE.EOf(DewPlayer.local != null ? DewPlayer.local.hero : null);
+            if (e == null || !Mirror.NetworkServer.active) { BriarLog.Warn("briar_e_reset: no Chilling Scream (or not host)"); return; }
+            BriarE.ResetCooldown(e);
+            BriarLog.Info("briar_e_reset: " + BriarE.Describe());
+        }
+
+        [ConsoleCommand("Briar: gives you the Chilling Scream memory in the given slot, W or E (host only), e.g. briar_e_give E", "briar_e_give")]
+        private void EGiveCommand(string slot)
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null || !Mirror.NetworkServer.active || BriarRegistry.EPrefab == null) { BriarLog.Warn("briar_e_give: needs a run, as host"); return; }
+            HeroSkillLocation loc = slot != null && slot.Trim().ToUpperInvariant() == "W" ? HeroSkillLocation.W : HeroSkillLocation.E;
+            St_Briar_E e = Dew.CreateSkillTrigger(BriarRegistry.EPrefab, hero.position, 1, DewPlayer.local);
+            hero.Skill.EquipSkill(loc, e, ignoreCanReplace: true);
+            BriarLog.Info($"briar_e_give: Chilling Scream in {loc}");
+        }
+
+        [ConsoleCommand("Briar: Chilling Scream (E) live state: level, slot, cooldown, damage, heal", "briar_e")]
+        private void ECommand() => BriarLog.Info("E state: " + BriarE.Describe());
+
+        [ConsoleCommand("Briar: plays every Chilling Scream effect and sound in front of your hero (local test, no damage)", "briar_e_fx")]
+        private void EFxCommand()
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null) { BriarLog.Warn("briar_e_fx: no hero (start a run first)"); return; }
+            StartCoroutine(BriarEFx.Test(hero));
         }
 
         [ConsoleCommand("Briar: constellation stars: owned levels, Movement skill, active star effects (host)", "briar_stars")]

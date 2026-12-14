@@ -55,6 +55,8 @@ public static class BriarBuild
         ("Spell4_Cast_torun0", false), ("spell4_dash_enter", true), ("spell4_dash_exit", false),
         // W Blood Frenzy: frenzied run (loop) and Snack Attack (recast).
         ("Run_Frenzya", true), ("Spell2_Attack", false),
+        // E Chilling Scream: charge (0.97 s, LoL charge up to 1 s).
+        ("Spell3_Windup", false),
     };
 
     // Clips played one after the other in LoL, joined into one clip (BriarBuild.Concat). Name used by the mod.
@@ -70,6 +72,9 @@ public static class BriarBuild
         ("Attack2_Frenzy", new[] { "Attack2_Frenzy_b", "Attack2_Frenzy_A" }),
         ("Attack3_Frenzy", new[] { "Attack3_Frenzy_b", "Attack3_Frenzy_a" }),
         ("Crit_Frenzy", new[] { "Crit_Frenzy_B", "Crit_Frenzy_A" }),
+        // E Chilling Scream release: scream (partial charge) or blast (full charge), then back to idle (LoL clip chain).
+        ("Spell3_ScreamToIdle", new[] { "spell3_scream", "Spell3_ToIdle" }),
+        ("Spell3_BlastToIdle", new[] { "Spell3_blast", "Spell3_ToIdle" }),
     };
 
     // assets-source/briar.glb (exported with every submesh, incl. HeadFrenzy and FrenzyDaggers) is copied to
