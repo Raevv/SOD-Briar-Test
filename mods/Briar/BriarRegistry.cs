@@ -322,7 +322,7 @@ namespace BriarMod
             ch.setFillAmount = true;
             ch.angleSpeedLimit = 0.001f;
             ch.rotateForwardWhenCharging = ch.rotateForwardWhenCast = ch.rotateForwardWhenComplete = false;
-            ch.castOnButtonRelease = false;
+            ch.castOnButtonRelease = true; // hold the key to charge, release to scream (LoL); game option "click to cast" = press again
             ch.castDazeDuration = 0f;
             ch.completeDazeDuration = 0f;
             ch.chargeAnim = EAnimCharge;
