@@ -95,4 +95,5 @@ emitter: <Nom>
   doubleSided: true            # visible des deux côtés
   erosion: <png> curve 0=0 | 1=1     # info LoL (dissolution non reproduite : approcher par colorCurve)
   textureMult: <png>           # 2e texture multipliée à la première (cuite au build)
+  trail: ribbon                # LoL VfxPrimitiveArbitraryTrail : particules reliées en ruban (module Trails)
 ```

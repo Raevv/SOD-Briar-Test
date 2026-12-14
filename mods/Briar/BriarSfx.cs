@@ -166,6 +166,12 @@ namespace BriarMod
         public static void OnAbilityClip(EntityAnimation anim, string clip)
         {
             if (anim == null || clip == null || Groups.Count == 0) return;
+            if (clip == BriarQFx.Clip) // Q Head Rush: LoL's BriarQ_OnCast at the start of the leap
+            {
+                PlayOn(anim.entity, BriarQFx.CastSound);
+                if (_castLogs++ < 8) BriarLog.Info($"SFX {BriarQFx.CastSound} on {clip}");
+                return;
+            }
             bool normal = clip.StartsWith("Attack") && !clip.Contains("Frenzy");
             if (!normal && clip != "Crit_A") return;
             if (BriarW.IsFrenzied(anim.entity)) return; // W Blood Frenzy: its own sounds later (the frenzied crit reuses Crit_A)
@@ -179,6 +185,7 @@ namespace BriarMod
         public static readonly Dictionary<string, string[]> FxSounds = new Dictionary<string, string[]>
         {
             { BriarWVfx.Cast, new[] { "w_cast_jump" } },
+            { BriarQFx.ChestTar, new[] { BriarQFx.ImpactSound } }, // Q impact (LoL: sound of Briar_Base_Q_Tar)
         };
 
         // W Blood Frenzy: when Briar turns frenzied (synced W state, seen by BriarW.ClientTick on every machine):

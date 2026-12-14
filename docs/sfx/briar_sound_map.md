@@ -29,6 +29,15 @@ Bond : avec le VFX de lancement `Briar_Base_W_Frenzy_Activate` (envoyé par l'h�
 | `w_frenzy_chains` | `Play_sfx_Briar_BriarWFrenzyBuff_OnBuffCast` (2678697167) | début de la frénésie (chaînes qui se brisent) |
 | `w_frenzy_end` | `Play_sfx_Briar_BriarWFrenzyStateBuff_OnBuffDeactivate` (902903921) | fin de la frénésie |
 
+## Q Head Rush (utilisés par le mod)
+
+Pas d'événement son dans l'animation (`animations/skin0.py`) : dans LoL, `OnCast` part du script du sort et `hit_vfx` est le son de l'effet `Briar_Base_Q_Tar`.
+
+| Groupe | Event | Moment | Branchement |
+|---|---|---|---|
+| `q_cast` | `Play_sfx_Briar_BriarQ_OnCast` (203196549) | début du bond (clip `Spell1_MidExit`) | `BriarSfx.OnAbilityClip`, chaque machine |
+| `q_impact` | `Play_sfx_Briar_BriarQ_hit_vfx` (2926153695) | impact | avec `Briar_Base_Q_Chest_Tar` (`BriarSfx.FxSounds`), envoyé par l'hôte |
+
 ## Table complète
 
 | Event | ID | Fichiers (`conteneur/son (durée)`) |

@@ -27,6 +27,7 @@ Animations d’attaque réellement jouées par le mod (`mods/Briar/BriarAnimatio
 | `W_Cast` (lancement de Blood Frenzy) | [W_Frenzy_Activate](Briar_Base_W_Frenzy_Activate.md), [Z_Frenzy_Daggers_Spawn](Briar_Base_Z_Frenzy_Daggers_Spawn.md) | — | ✅ validé dans Unity et en jeu (2026-12-13) |
 | `W_Zone` (zone de chaque attaque de frénésie) | — | au sol : [W_Frenzy_AoE](Briar_Base_W_Frenzy_AoE.md) + [W_Frenzy_AoE_ChildParticle](Briar_Base_W_Frenzy_AoE_ChildParticle.md) ; ennemis secondaires : [W_AoE_Tar](Briar_Base_W_AoE_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-13) |
 | `W_Snack` (Snack Attack) | — | [W_Bite_Tar](Briar_Base_W_Bite_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-13) |
+| `Spell1_MidExit` (Q Head Rush) | — | lancement : [Q_Tell](Briar_Base_Q_Tell.md) (centre de la cible) ; impact : [Q_Tar](Briar_Base_Q_Tar.md) (au sol) + [Q_Chest_Tar](Briar_Base_Q_Chest_Tar.md) | ✅ validé dans Unity et en jeu (2026-12-14) |
 
 Le champ `anims` de chaque fiche dit à quelle(s) animation(s) l’effet appartient. Si le mod joue un jour une
 autre animation d’attaque, on ajoute sa fiche (`tools/LolVfx`, ex. `BA_Swipe_03`) et le FX correspondant.
@@ -51,6 +52,7 @@ Puis un bloc `emitter: <nom>` par émetteur (= un Particle System) :
 | `facing`, `rotation`, `rotationRandom`, `spin` | `camera` / `velocity` / `local` ; rotation de départ (°) ; aléa ; rotation (°/s) |
 | `velocity`, `velocityRandom`, `drag`, `acceleration`, `offset`, `spawn` | vitesse (m/s), freinage, accélération, décalage, forme d'émission (`sphere r [radial]`, `cylinder r [radial]`) |
 | `flipbook` | `colonnes lignes frames=n [random]` |
+| `trail` | `ribbon` : les particules sont reliées en un ruban (module Trails de Unity ; LoL `VfxPrimitiveArbitraryTrail`) ; largeur = `size` X, pas de défilement d'UV ni de flipbook sur le ruban |
 | `uvOffset`, `uvScroll`, `uvScale`, `flipV`, `wrap` | décalage d'UV de départ, défilement (courbe `t=u v`, en UV/s), répétition, retournement, `clamp` |
 | `doubleSided` | visible des deux côtés |
 | `erosion`, `textureMult` | effets LoL non gérés tels quels : approchés (voir chaque fiche) |

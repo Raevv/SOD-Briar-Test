@@ -61,6 +61,8 @@ public class Ai_Briar_Q : AbilityInstance
         if (s.healthCostPercent > 0f && caster.currentHealth > 1f)
             caster.Status.SetHealth(Mathf.Max(1f, caster.currentHealth * (1f - s.healthCostPercent / 100f)));
 
+        BriarQFx.OnCast(caster, target); // Q_Tell on the target, for every player
+
         // Same dash as Chomp: follow the target until goalDistance, then OnFinish.
         caster.Control.StartDisplacement(new DispByTarget
         {
@@ -89,8 +91,7 @@ public class Ai_Briar_Q : AbilityInstance
         BriarQSettings s = BriarQTuning.S;
         int lvl = Mathf.Max(1, skillLevel);
         info.caster.Control.StartDaze(postDaze);
-        FxPlayNetworked(chompHitEffect, target);
-        FxPlayNetworked(chompCasterEffect, info.caster);
+        BriarQFx.OnImpact(info.caster, target); // Q_Tar + Q_Chest_Tar + impact sound, for every player (replaces Chomp's FX)
 
         float dmg = St_Briar_Q.qDamage.GetValue(lvl, info.caster);
         float shred = St_Briar_Q.qArmorShred.GetValue(lvl, info.caster) * 100f;

@@ -73,17 +73,17 @@ namespace BriarMod
 
         public static void OnSnack(Hero hero, Entity target) => Broadcast(Snack, Center(target), Facing(target.position, hero.position), null);
 
-        private static Vector3 Center(Entity e) => e.Visual != null ? e.Visual.GetCenterPosition() : e.position + Vector3.up * 0.9f;
+        internal static Vector3 Center(Entity e) => e.Visual != null ? e.Visual.GetCenterPosition() : e.position + Vector3.up * 0.9f;
 
         // Rotation of an effect on 'at' that faces 'from' (sheets: "target" effects face Briar).
-        private static Quaternion Facing(Vector3 at, Vector3 from)
+        internal static Quaternion Facing(Vector3 at, Vector3 from)
         {
             Vector3 d = from - at; d.y = 0f;
             return d.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(d) : Quaternion.identity;
         }
 
         // Host: plays it here and sends it to every ready remote client.
-        private static void Broadcast(string effect, Vector3 pos, Quaternion rot, Entity parent)
+        internal static void Broadcast(string effect, Vector3 pos, Quaternion rot, Entity parent)
         {
             if (!NetworkServer.active) return;
             Play(effect, pos, rot, parent);

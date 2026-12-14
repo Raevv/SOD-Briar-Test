@@ -214,6 +214,7 @@ namespace BriarMod
             // LoL cost is Health (Ai_Briar_Q), not mana. _manaCost is internal: its setter needs a live parent.
             FieldInfo manaField = typeof(TriggerConfig).GetField("_manaCost", BindingFlags.Instance | BindingFlags.NonPublic);
             foreach (TriggerConfig c in st.configs) manaField?.SetValue(c, 0f);
+            BriarQFx.StripChompFx(ai, st);
             TriggerConfig c0 = st.configs[0];
             BriarLog.Info($"St_Briar_Q: castMethod={c0.castMethod.type}, range={c0.castMethod._range}, cooldown={c0.cooldownTime}s, spawns {c0.spawnedInstanceRef.typeName}");
             Register(GuidPrefix + "q.trigger.v1", st.name, typeof(St_Briar_Q), st.gameObject, QTriggerAssetId);
