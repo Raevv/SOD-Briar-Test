@@ -31,7 +31,8 @@ public class St_Briar_E : SkillTrigger
     public static ScalingValue eHealTick;    // fraction of max Health healed every tick while charging
     public static ScalingValue eCooldown;    // seconds
 
-    // Recast = press the skill key again (DewPlayer.TpcSetSampleContext), like the game's charged memories.
+    // Charge: hold the skill key, release = scream (ChargingChannelData.castOnButtonRelease, BriarRegistry.CreateE).
+    // Pressing the key again also releases (DewPlayer.TpcSetSampleContext): game option "click to cast instead of hold".
     public override bool castChannelOnSkillButtonPress => true;
 
     public override float GetCooldownTimeOffset(int configIndex)

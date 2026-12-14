@@ -44,6 +44,7 @@ Durée totale estimée : **2 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-14 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-14 | « Rond gris sous l’ennemi ciblé par le R », carrés noirs pendant la frénésie | `noiseBacker` retiré (disque gris : texture d’un autre champion × masque, non reproductible ; durée infinie, empilé à chaque relecture de la marque) ; sans lui, chaque relecture de la marque (toutes les 2 à 4 s) disparaît d’elle-même |
 
 ## Données (lues par le générateur Unity)
 
@@ -184,21 +185,6 @@ emitter: wisp1
   facing: camera
   rotation: 0 1 0
   offset: 0 1 0  # Legacy emitOffset 0 100 0
-
-emitter: noiseBacker
-  shape: mesh briar_base_r_extradecal_polarcyl
-  texture: shaco_skin08_z_nebula-erode
-  blend: alpha
-  order: -350
-  # LoL isGroundLayer: mesh already modelled flat, kept as is
-  burst: 1
-  lifetime: -1
-  size: 1.2 1.2 1.2
-  color: 0.53 0.53 0.53 0.51
-  facing: local
-  uvScroll: 0=0 0.35
-  uvScale: 2 0.5
-  textureMult: briar_base_r_extradecal_alpha1
 
 emitter: outerTendrils
   shape: mesh briar_base_r_extradecal_dirplanes

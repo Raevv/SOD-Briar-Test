@@ -94,6 +94,7 @@ namespace BriarMod
             BriarW.Clear();
             BriarR.Clear();
             BriarE.Clear();
+            BriarRFx.Clear();
             BriarPassive.Clear();
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             if (BriarRegistry.CoroutineHost == this) BriarRegistry.CoroutineHost = null;

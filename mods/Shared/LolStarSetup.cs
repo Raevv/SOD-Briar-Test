@@ -81,9 +81,8 @@ namespace SodLol
         // The game tints star icons with the tab colour (made for its white glyphs): our full-colour LoL icons
         // turn reddish. Call after UI_StarIcon.Setup: full colour (white tint) on the bright parts, the dark
         // background of a locked star is kept. Same idea as richie's mods.
-        // The level fill (iconFill and anything under iconFillMask: the game's glow, made for white glyphs) covered
-        // the whole icon once the star was at max level: it is now a light translucent veil (FillAlpha) over the
-        // icon, which is drawn in full colour underneath (iconBg), dimmed while the star has no level.
+        // The level fill (the game's noise texture, made for white glyphs) used to cover the whole icon at max level:
+        // it is now a light veil (FillAlpha); the unbought part of the icon is dimmed (UnboughtBrightness).
         public const float FillAlpha = 0.28f;
         public const float UnboughtBrightness = 0.5f;
 
@@ -91,43 +90,23 @@ namespace SodLol
             bool incompatible = false, bool equipped = false)
         {
             if (ui == null || s == null || s.starIcon == null) return;
-            if (fill < 0f && ui.iconFillMask != null) fill = ui.iconFillMask.fillAmount;
-
-            // Fill layers: same sprite, translucent white veil (the mask itself only shapes them if it is a Mask).
-            var mask = ui.iconFillMask != null ? ui.iconFillMask.GetComponent<UnityEngine.UI.Mask>() : null;
+            // Prefab (dumped in game): "Icon Background" (iconBg, AllIn1 shader) under "Icon Fill Mask" (iconFillMask:
+            // Filled image + SoftMask that draws its graphic = the bought part) holding "Fill" (iconFill: animated
+            // noise texture texStarFillNoise, matStarFill), which covered the icon.
+            // Now: unbought part = dimmed icon, bought part = icon in full colour, noise = light veil on top.
+            float dark = incompatible && !equipped ? 0.35f : 1f;
             if (ui.iconFillMask != null)
             {
                 ui.iconFillMask.sprite = s.starIcon;
-                if (mask == null || mask.showMaskGraphic) SetVeil(ui.iconFillMask);
-                foreach (UnityEngine.UI.Image img in ui.iconFillMask.GetComponentsInChildren<UnityEngine.UI.Image>(true))
-                {
-                    if (img == ui.iconFillMask || IsStatusOverlay(ui, img)) continue;
-                    if (img.sprite == null || img == ui.iconFill) img.sprite = s.starIcon;
-                    SetVeil(img);
-                }
+                ui.iconFillMask.color = new Color(dark, dark, dark, 1f);
             }
-            if (ui.iconFill != null) { ui.iconFill.sprite = s.starIcon; SetVeil(ui.iconFill); }
-
-            // The icon itself, full colour.
+            if (ui.iconFill != null) ui.iconFill.color = new Color(1f, 1f, 1f, FillAlpha * dark); // keeps its noise texture
             if (ui.iconBg != null)
             {
                 ui.iconBg.sprite = s.starIcon;
-                float v = locked ? 0.25f : fill > 1e-5f ? 1f : UnboughtBrightness;
-                if (incompatible && !equipped) v *= 0.35f;
+                float v = (locked ? 0.25f : UnboughtBrightness) * dark;
                 ui.iconBg.color = new Color(v, v, v, 1f);
             }
-        }
-
-        private static void SetVeil(UnityEngine.UI.Image img)
-        {
-            img.color = new Color(1f, 1f, 1f, FillAlpha);
-        }
-
-        private static bool IsStatusOverlay(UI_StarIcon ui, UnityEngine.UI.Image img)
-        {
-            foreach (GameObject go in new[] { ui.lockedObject, ui.skillObject, ui.incompatibleObject, ui.equippedObject, ui.skillLockObject })
-                if (go != null && img.transform.IsChildOf(go.transform)) return true;
-            return false;
         }
 
         // Debug: the star icon's hierarchy (images, sprites, colours, materials, masks) in the log.
@@ -213,6 +192,66 @@ namespace SodLol
                 restored++;
             }
             if (restored > 0) log($"stars restored from backup: {restored} (stardust taken back: {taken})");
+            if (taken > 0)
+            {
+                TakenBack += taken;
+                FixRefundMessage(log);
+            }
+        }
+
+        // Stardust taken back by Restore this session (the game's startup refund of our stars, cancelled).
+        public static int TakenBack { get; private set; }
+
+        // The game's "Previously purchased item(s) have been removed ... X Stardust refunded" message (shown at every
+        // launch: it validates the profile before mods load). The part of X we took back is not a refund: the
+        // message is dropped, or shows only what other content really refunded.
+        // Returns false if the message must not be shown. Usable from a MessageManager.ShowMessage prefix.
+        public static bool AdjustRefundMessage(DewMessageSettings msg)
+        {
+            if (msg == null || TakenBack <= 0 || string.IsNullOrEmpty(msg.rawContent)) return true;
+            string fmt = DewLocalization.GetUIValue("Message_Warning_RemovedContentRefunded");
+            if (string.IsNullOrEmpty(fmt) || !fmt.Contains("{0}")) return true;
+            int at = fmt.IndexOf("{0}", StringComparison.Ordinal);
+            string head = fmt.Substring(0, at), tail = fmt.Substring(at + 3);
+            string c = msg.rawContent;
+            if (!c.StartsWith(head, StringComparison.Ordinal) || !c.EndsWith(tail, StringComparison.Ordinal) || c.Length < head.Length + tail.Length) return true;
+            string num = new string(c.Substring(head.Length, c.Length - head.Length - tail.Length).Where(char.IsDigit).ToArray());
+            if (!int.TryParse(num, out int refunded)) return true;
+            int rest = refunded - TakenBack;
+            if (rest <= 0) return false;
+            msg.rawContent = string.Format(fmt, rest.ToString("#,##0"));
+            return true;
+        }
+
+        // If the message is already queued or on screen when Restore runs.
+        private static void FixRefundMessage(Action<string> log)
+        {
+            try
+            {
+                MessageManager mm = ManagerBase<MessageManager>.softInstance;
+                if (mm == null) return;
+                var tr = HarmonyLib.Traverse.Create(mm);
+                var current = tr.Field("_currentMessage").GetValue<DewMessageSettings>();
+                var queue = tr.Field("_messageQueue").GetValue<Queue<DewMessageSettings>>();
+                var all = new List<DewMessageSettings>();
+                if (current != null) all.Add(current);
+                if (queue != null) all.AddRange(queue);
+                foreach (DewMessageSettings m in all)
+                {
+                    string before = m.rawContent;
+                    if (!AdjustRefundMessage(m))
+                    {
+                        mm.DismissMessage(m, DewMessageSettings.ButtonType.Ok);
+                        log("startup refund message hidden (our stars' stardust was taken back)");
+                    }
+                    else if (m.rawContent != before)
+                    {
+                        if (m == current && mm.contentText != null) mm.contentText.text = m.rawContent;
+                        log("startup refund message reduced to the other content's refund");
+                    }
+                }
+            }
+            catch (Exception e) { log("refund message: " + e.Message); }
         }
 
         // Called regularly: writes the file when our levels or purchases changed.

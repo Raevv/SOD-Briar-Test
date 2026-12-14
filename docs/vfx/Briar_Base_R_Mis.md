@@ -57,6 +57,7 @@ Durée totale estimée : **50.5 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-14 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-14 | « Le projectile pointe vers le ciel au lieu de la cible » | `rootRotation: 90 0 0` (repère des missiles LoL, comme le E) ; décalages `z` des émetteurs non posés au sol -1 (sinon la gemme passait 1,25 m sous le projectile) ; décalques au sol gardés à plat par le générateur |
 
 ## Données (lues par le générateur Unity)
 
@@ -65,6 +66,7 @@ effect: Briar_Base_R_Mis
 attach: caster
 anims: R_Missile
 scale: 1.25
+rootRotation: 90 0 0          # repère des missiles LoL (avant = Y LoL) -> avant = +Z ; la gemme pointait vers le ciel
 
 emitter: Missile
   shape: mesh briar_base_r_gem
@@ -78,7 +80,7 @@ emitter: Missile
   sizeCurve: 0=0 0 0 | 0.003=1.2 1.2 1.2 | 0.005=1 1 1 | 0.01=1 1 1 | 0.016=1.5 0.2 1.5 | 0.017=0.5 1.25 0.5 | 0.019=1.2 1.2 1.2
   color: 1 1 1 1
   facing: local
-  offset: 0 -1.4 1  # Legacy emitOffset 0 -140 100
+  offset: 0 -1.4 0  # Legacy emitOffset 0 -140 100   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvScroll: 0=0 0
 
 emitter: Projected
@@ -155,7 +157,7 @@ emitter: FireSkirt_R
   size: 2.9 2.9 2.9
   color: 1 1 1 0.4
   facing: local
-  offset: 0 -1 0.5  # Legacy emitOffset 0 -100 50
+  offset: 0 -1 -0.5  # Legacy emitOffset 0 -100 50   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvOffset: 0.4 0
   uvScroll: 0=0 2
   uvScale: 1 1.5
@@ -172,7 +174,7 @@ emitter: FireSkirt_L
   size: -2.9 2.9 2.9
   color: 1 1 1 0.4
   facing: local
-  offset: 0 -1 0.5  # Legacy emitOffset 0 -100 50
+  offset: 0 -1 -0.5  # Legacy emitOffset 0 -100 50   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvOffset: 0.4 0
   uvScroll: 0=0 2
   uvScale: 1 1.5
@@ -189,7 +191,7 @@ emitter: FireSkirt_R_Flat
   size: 3.7 3.7 2.9
   color: 0.3 0.3 0.3 0.8
   facing: local
-  offset: 0 -1.3 0  # Legacy emitOffset 0 -130 0
+  offset: 0 -1.3 -1  # Legacy emitOffset 0 -130 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvScroll: 0=1.5 0
   uvScale: 0.8 0.75
   doubleSided: true
@@ -205,7 +207,7 @@ emitter: FireSkirt_L_Flat
   size: -3.7 3.7 2.9
   color: 0.3 0.3 0.3 0.8
   facing: local
-  offset: 0 -1.3 0  # Legacy emitOffset 0 -130 0
+  offset: 0 -1.3 -1  # Legacy emitOffset 0 -130 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvScroll: 0=1.5 0
   uvScale: 0.8 0.75
   doubleSided: true
@@ -221,7 +223,7 @@ emitter: Missle4
   size: 4 3.5 0.1
   color: 0.39 0.11 0.11 0.55
   facing: local
-  offset: 0 -1 0
+  offset: 0 -1 -1   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvScroll: 0=-2 0
 
 emitter: Missile_Fresnel
@@ -236,7 +238,7 @@ emitter: Missile_Fresnel
   sizeCurve: 0=0 0 0 | 0.003=1.2 1.2 1.2 | 0.005=1 1 1 | 0.01=1 1 1 | 0.016=1.5 0.2 1.5 | 0.017=0.5 1.25 0.5 | 0.019=1.2 1.2 1.2
   color: 0 0 0 1
   facing: local
-  offset: 0 -1.4 1  # Legacy emitOffset 0 -140 100
+  offset: 0 -1.4 0  # Legacy emitOffset 0 -140 100   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvScroll: 0=0 0
 
 emitter: impactStones
@@ -257,7 +259,7 @@ emitter: impactStones
   rotationRandom: x=0..360 y=0..360 z=0..360
   velocity: 0 -3.4 0
   drag: 0 1 0
-  offset: 0 -1 1
+  offset: 0 -1 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   spawn: sphere 0.05  # Box 10 10 10
   flipbook: 4 4 frames=16 random
 
@@ -275,7 +277,7 @@ emitter: Projected1
   color: 0.78 0.17 0.22 0.45
   colorCurve: 0=1 1 1 0 | 0.5=1 1 1 1 | 1=1 1 1 0
   facing: camera
-  offset: 0 -0.5 1
+  offset: 0 -0.5 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
 
 emitter: TrailBlend1
   shape: quad
@@ -293,7 +295,7 @@ emitter: TrailBlend1
   facing: camera
   velocity: 0 3 0
   drag: 0 1 1
-  offset: 0 -0.5 1
+  offset: 0 -0.5 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   flipbook: 3 1 frames=3
   uvScroll: 0=-1.5 0 | 1=0.5 0
   uvScale: 1 0.5
@@ -316,7 +318,7 @@ emitter: impactStones1
   rotationRandom: x=0..360 y=0..360 z=0..360
   velocity: 0 -3.4 0
   drag: 0 1 0
-  offset: 0 -1 1
+  offset: 0 -1 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   spawn: sphere 0.05  # Box 10 10 10
   flipbook: 4 4 frames=16 random
 
@@ -332,7 +334,7 @@ emitter: FireSkirt_R_Mid
   sizeCurve: 0=0 0 0 | 0.003=1.2 1.2 1.2 | 0.005=1 1 1 | 0.01=1 1 1 | 0.016=1.5 0.2 1.5 | 0.017=0.5 1.25 0.5 | 0.019=1.2 1.2 1.2
   color: 0.26 0 0.12 0.9
   facing: local
-  offset: 0 -1.4 1  # Legacy emitOffset 0 -140 100
+  offset: 0 -1.4 0  # Legacy emitOffset 0 -140 100   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvOffset: 0 -0.4
   uvScroll: 0=-1.5 0
   uvScale: 1 1.3
@@ -350,7 +352,7 @@ emitter: FireSkirt_R_Top_Add
   sizeCurve: 0=0 0 0 | 0.003=1.2 1.2 1.2 | 0.005=1 1 1 | 0.01=1 1 1 | 0.016=1.5 0.2 1.5 | 0.017=0.5 1.25 0.5 | 0.019=1.2 1.2 1.2
   color: 1 0.94 1 0.8
   facing: local
-  offset: 0 -1.4 1  # Legacy emitOffset 0 -140 100
+  offset: 0 -1.4 0  # Legacy emitOffset 0 -140 100   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvScale: 1 0.7
   flipV: true
   doubleSided: true
@@ -368,7 +370,7 @@ emitter: FireSkirt_L_Mid
   sizeCurve: 0=0 0 0 | 0.003=1.2 1.2 1.2 | 0.005=1 1 1 | 0.01=1 1 1 | 0.016=1.5 0.2 1.5 | 0.017=0.5 1.25 0.5 | 0.019=1.2 1.2 1.2
   color: 0.26 0 0.12 0.9
   facing: local
-  offset: 0 -1.4 1  # Legacy emitOffset 0 -140 100
+  offset: 0 -1.4 0  # Legacy emitOffset 0 -140 100   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvOffset: 0 -0.4
   uvScroll: 0=-1.5 0
   uvScale: 1 1.3
@@ -386,7 +388,7 @@ emitter: FireSkirt_R_Top_Add1
   sizeCurve: 0=0 0 0 | 0.003=1.2 1.2 1.2 | 0.005=1 1 1 | 0.01=1 1 1 | 0.016=1.5 0.2 1.5 | 0.017=0.5 1.25 0.5 | 0.019=1.2 1.2 1.2
   color: 1 0.94 1 0.8
   facing: local
-  offset: 0 -1.4 1  # Legacy emitOffset 0 -140 100
+  offset: 0 -1.4 0  # Legacy emitOffset 0 -140 100   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvScale: 1 0.7
   flipV: true
   doubleSided: true
@@ -408,7 +410,7 @@ emitter: TrailBlend3
   facing: camera
   velocity: 0 3 0
   drag: 0 1 1
-  offset: 0 -0.5 1
+  offset: 0 -0.5 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   flipbook: 3 1 frames=3
   uvScroll: 0=-1.5 0 | 1=0.5 0
   uvScale: 1 0.5
@@ -429,7 +431,7 @@ emitter: TrailBlend4
   facing: camera
   velocity: 0 3 0
   drag: 0 1 1
-  offset: 0 -0.5 1
+  offset: 0 -0.5 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   flipbook: 3 1 frames=3
   uvScroll: 0=-1.5 0 | 1=0.5 0
   uvScale: 1 0.5
@@ -447,7 +449,7 @@ emitter: Missile_Sheen1
   color: 1 1 1 0.93
   colorCurve: 0=1 1 1 0 | 0.5=1 1 1 1 | 1=1 1 1 0
   facing: local
-  offset: 0 -1.4 1  # Legacy emitOffset 0 -140 100
+  offset: 0 -1.4 0  # Legacy emitOffset 0 -140 100   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   uvOffset: 0 0.9
   uvScroll: 0=0 -2
 
@@ -467,7 +469,7 @@ emitter: Hitbox_SmokeTrail
   colorCurve: 0=0.2235 0.051 0.1137 1 | 0.1705=0.4422 0.0538 0.0607 0.8627 | 0.4977=0.46 0.48 0.5 0.2037 | 1=0.1451 0.1686 0.2196 0
   facing: camera
   rotation: 90 0 90
-  offset: 1.3 -0.2 0  # Legacy emitOffset 130 -20 0
+  offset: 1.3 -0.2 -1  # Legacy emitOffset 130 -20 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   flipbook: 15 1 frames=15
   doubleSided: true
 
@@ -487,7 +489,7 @@ emitter: Hitbox_SmokeTrail_2
   colorCurve: 0=0.2235 0.051 0.1137 1 | 0.1705=0.4422 0.0538 0.0607 0.8627 | 0.4977=0.46 0.48 0.5 0.2037 | 1=0.1451 0.1686 0.2196 0
   facing: camera
   rotation: 90 0 90
-  offset: -1.3 -0.2 0  # Legacy emitOffset -130 -20 0
+  offset: -1.3 -0.2 -1  # Legacy emitOffset -130 -20 0   # z -1 (2026-12-14) : gemme à la hauteur du projectile
   flipbook: 15 1 frames=15
   doubleSided: true
 

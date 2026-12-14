@@ -42,6 +42,7 @@ Durée totale estimée : **50.45 s**.
 | Date | Demande | Changement |
 |---|---|---|
 | 2026-12-14 | Version initiale (valeurs LoL converties) | — |
+| 2026-12-14 | « Effet rose constamment sur Briar » | fiche inchangée ; `Wing_1/2` (durée -1) rendaient l’effet permanent (1 h) : le mod l’arrête maintenant à la fin du dash (`BriarRFx` : clip `spell4_dash_exit`, explosion d’arrivée `R_AoE` ou au plus tard 6 s), avec `R_BackJets_ChildParticle` et `R_Cas_BackJets_BlastOff` |
 
 ## Données (lues par le générateur Unity)
 

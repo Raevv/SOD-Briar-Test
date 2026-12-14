@@ -11,6 +11,7 @@
 //  - Mark: R_Berserk_Target replayed on the prey as long as Se_Briar_R_Mark exists (replicated status effect).
 //  - Hematomania start/end: r_buff_rampup / r_buff_end (BriarW.ClientTick -> BriarSfx.OnFrenzyChange).
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -41,13 +42,60 @@ namespace BriarMod
             string[] fx = clip == ClipKick ? new[] { Cas, GemShine, CasMis }
                         : clip == ClipTransform ? new[] { Ignition, Jets, EyeGlow }
                         : clip == ClipDash ? new[] { BlastOff, BackJets, BackJetsChild } : null;
+            if (clip == ClipDashExit) { StopDash(e); return; }
             if (fx == null) return;
+            var played = new List<GameObject>();
             foreach (string f in fx)
             {
-                try { BriarVfx.Play(f, e.position, e.transform.rotation, e.transform); }
+                try { GameObject go = BriarVfx.Play(f, e.position, e.transform.rotation, e.transform); if (go != null) played.Add(go); }
                 catch (System.Exception ex) { BriarLog.Error("R FX " + f + " failed", ex); }
             }
+            if (clip == ClipDash)
+            {
+                // The jets have LoL "lifetime -1" emitters (R_BackJets Wing_1/2: persistent, 1 h) and smoke emitting
+                // for 50 s: LoL kills them when the dash ends. Here: on spell4_dash_exit, at the landing (R_AoE) or at the latest after MaxDashFx.
+                StopDash(e);
+                _dash[e] = played;
+                e.StartCoroutine(StopDashLater(e, played));
+            }
             if (_logs++ < 12) BriarLog.Info($"R FX on {clip}: {string.Join(", ", fx)}");
+        }
+
+        public const string ClipDashExit = "spell4_dash_exit";
+        public const float MaxDashFx = 6f; // safety; normally stopped by spell4_dash_exit or the landing (R_AoE, BriarWVfx.Play)
+        private static readonly Dictionary<Entity, List<GameObject>> _dash = new Dictionary<Entity, List<GameObject>>();
+
+        private static IEnumerator StopDashLater(Entity e, List<GameObject> fx)
+        {
+            yield return new WaitForSeconds(MaxDashFx);
+            if (e != null && _dash.TryGetValue(e, out List<GameObject> cur) && cur == fx) StopDash(e);
+            else StopAll(fx);
+        }
+
+        private static void StopDash(Entity e)
+        {
+            if (e == null || !_dash.TryGetValue(e, out List<GameObject> fx)) return;
+            _dash.Remove(e);
+            StopAll(fx);
+        }
+
+        // Stops emitting, lets the short particles fade, then removes the effect (persistent particles included).
+        private static void StopAll(List<GameObject> fx)
+        {
+            foreach (GameObject go in fx)
+            {
+                if (go == null) continue;
+                foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>(true))
+                    ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+                go.transform.SetParent(null, true); // stays where the dash ended
+                Object.Destroy(go, 0.6f);
+            }
+        }
+
+        public static void Clear()
+        {
+            foreach (List<GameObject> fx in _dash.Values) StopAll(fx);
+            _dash.Clear();
         }
 
         // Sounds of the R clips; true = the clip was one of the R's (BriarSfx.OnAbilityClip stops there).
