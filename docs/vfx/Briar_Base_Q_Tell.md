@@ -10,7 +10,7 @@
 Marque rouge et noire du Q *Head Rush* sur la cible : orbe sombre au sol, lueur pourpre et quatre rubans tranchants qui montent, du lancement à l'impact.
 
 - **Quand** : lancement du Q (`Spell1_MidExit`), pendant tout le bond.
-- **Où** : au sol sous la cible (`targetGround`) : marque l'ennemi visé.
+- **Où** : au centre de la cible (`target`, 0,9 m, hauteur de ceinture) : marque l'ennemi visé.
 - **Branchement dans le mod** : joué sur la cible au lancement (`Ai_Briar_Q.OnCreate`), arrêté à l'impact.
 
 ## Émetteurs
@@ -29,7 +29,7 @@ Durée totale estimée : **5.8048 s**.
 ## Conversion et approximations
 
 - `Core_Hor`, `Core_Vert`, `DarkBG`, `Core_Hor1` : `VfxPrimitiveArbitraryTrail` → nouvelle clé `trail: ribbon` (module Trails de Unity, un ruban qui relie les particules). Le défilement d'UV et le flipbook ne s'appliquent pas au ruban (texture étirée une fois).
-- `blackOrb_main` : décalque au sol (`ground: true`).
+- `blackOrb_main` : décalque au sol dans LoL ; ici face caméra au centre de la cible, plus lisible au milieu des ennemis.
 - Attache déduite : le script du sort LoL (qui lance `Briar_Q_Tell`) n'est pas extrait. Dans la scène, Briar est immobile : les rubans montent en colonne au lieu de dessiner le trajet du bond.
 
 ## Historique des ajustements
@@ -39,12 +39,13 @@ Durée totale estimée : **5.8048 s**.
 | 2026-12-14 | Version initiale (valeurs LoL converties) | attache, `scale: 1.25`, TODO traités (voir ci-dessus) |
 | 2026-12-14 | contrôle des captures : rubans invisibles | `color` alpha 0 → 1 sur les 4 rubans (la constante LoL à alpha 0 annulait la courbe) |
 | 2026-12-14 | « des animations se jouent sur Briar au lieu de la cible… la boule en dessous dure trop longtemps après la fin de l'impact » | `attach: targetGround` ; durées raccourcies : lueur 5 → 0,6 s, rubans 2 → 0,6 s, orbe 1,5 → 0,8 s avec fondu de sortie |
+| 2026-12-14 | « la sphère est sous la cible au lieu d'être au milieu (au niveau de sa ceinture)… il faut la remonter » | `attach: target` (centre, 0,9 m) ; orbe face caméra au lieu du décalque au sol |
 
 ## Données (lues par le générateur Unity)
 
 ```vfx
 effect: Briar_Base_Q_Tell
-attach: targetGround
+attach: target
 anims: Spell1_MidExit
 scale: 1.25
 
@@ -73,7 +74,7 @@ emitter: blackOrb_main
   texture: briar_base_e_mouth_charge_alpha3b
   blend: alpha
   order: -2
-  ground: true  # LoL isGroundLayer (decal)
+  # LoL isGroundLayer (ground decal): drawn facing the camera at the target's centre instead (readability)
   emitterDuration: 0.8
   burst: 1
   lifetime: 0.8  # LoL 1.5
