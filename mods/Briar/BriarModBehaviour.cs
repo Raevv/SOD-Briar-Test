@@ -215,6 +215,22 @@ namespace BriarMod
             BriarLog.Info($"briar_dummy: spawned {(e != null ? e.GetType().Name : "null")} HP {(e != null ? e.maxHealth : 0):0}");
         }
 
+        // Same owner as the shop's Jonas (RoomProps: DewPlayer.environment, no parent): neutral, hittable, his shop works.
+        // Note: killing him adds the game's "no merchant" modifier to the current node (PropEnt_Merchant_Jonas).
+        [ConsoleCommand("Briar: spawns Jonas the merchant 5 m in front of you (frenzy target test, host only)", "briar_jonas")]
+        private void JonasCommand()
+        {
+            Hero hero = DewPlayer.local != null ? DewPlayer.local.hero : null;
+            if (hero == null || !Mirror.NetworkServer.active) { BriarLog.Warn("briar_jonas: needs a run, as host"); return; }
+            Entity prefab = DewResources.GetByShortTypeName<Entity>("PropEnt_Merchant_Jonas");
+            if (prefab == null) { BriarLog.Warn("briar_jonas: PropEnt_Merchant_Jonas not found"); return; }
+            Vector3 pos = Dew.GetValidAgentDestination_Closest(hero.agentPosition, hero.agentPosition + hero.transform.forward * 5f);
+            Entity e = Dew.SpawnEntity(prefab, pos, Quaternion.LookRotation(-hero.transform.forward), null, DewPlayer.environment,
+                NetworkedManagerBase<GameManager>.instance.ambientLevel);
+            BriarLog.Info($"briar_jonas: spawned {(e != null ? e.GetType().Name : "null")} HP {(e != null ? e.maxHealth : 0):0}, " +
+                          $"relation to you: {(e != null ? hero.GetRelation(e).ToString() : "-")}");
+        }
+
         [ConsoleCommand("Briar: spawns 3 Mon_RedGiant at 3, 6 and 10 m around you (W targeting test, host only)", "briar_targets")]
         private void TargetsCommand() => TargetsCommand("Mon_RedGiant");
 
